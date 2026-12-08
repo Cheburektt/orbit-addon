@@ -1,0 +1,14 @@
+{
+  "id": "qusa",
+  "name": "Qusa Custom UI",
+  "version": "2.39.0",
+  "ipcPrefix": "qusa:",
+  "protocol": "agy-theme",
+  "sidecar": "qusa-addon.exe",
+  "preload": "bridge.js",
+  "scripts": [
+    "qusaCustomUI.js",
+    "qusaMusicApp.js"
+  ],
+  "enabled": true
+}

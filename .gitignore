@@ -1,0 +1,23 @@
+/target/
+/release-out/
+
+# Installer temporary / generated artifacts
+installer_build/addon_payload.zip
+installer_build/AddonStub.exe
+installer_build/AddonSetup.gen.cs
+installer_build/electron_payload.zip
+installer_build/ElectronStub.exe
+installer_build/ElectronSetup.gen.cs
+
+# Binaries & archives
+*.exe
+*.zip
+*.log
+*.bak
+*.old
+
+# OS / Editor
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
