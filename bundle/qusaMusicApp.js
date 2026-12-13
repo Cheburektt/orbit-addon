@@ -4598,14 +4598,14 @@ function closeMusicApp() {
   if (M.vizRaf) { cancelAnimationFrame(M.vizRaf); M.vizRaf = 0; }
 }
 
-// Sidebar button with NOTE icon above Account Manager!
+// Sidebar button with NOTE icon above Account Manager (or above Pets when Multi-Accounting is OFF)!
 function mountSidebarMusicButton() {
   injectMusicStyles();
-  const acc = document.getElementById('qusa-sidebar-accounts-btn');
-  if (!acc || !acc.parentElement) return;
+  const anchor = document.getElementById('qusa-sidebar-accounts-btn') || document.getElementById('qusa-sidebar-pets-btn');
+  if (!anchor || !anchor.parentElement) return;
   let btn = document.getElementById('qusa-sidebar-music-btn');
   if (btn && document.body.contains(btn)) {
-    if (btn.nextElementSibling !== acc) acc.parentElement.insertBefore(btn, acc);
+    if (btn.nextElementSibling !== anchor) anchor.parentElement.insertBefore(btn, anchor);
     return;
   }
   btn = document.createElement('button');
@@ -4615,7 +4615,7 @@ function mountSidebarMusicButton() {
   btn.setAttribute('data-qusa-skip', '1');
   btn.innerHTML = `<span class="qma-sb-left"><span class="qma-sb-ico">${IC.note}</span><span>Музыка</span></span><span class="qma-sb-bars"><i></i><i></i><i></i></span>`;
   btn.addEventListener('click', (e) => { e.preventDefault(); e.stopPropagation(); openMusicApp(); });
-  acc.parentElement.insertBefore(btn, acc);
+  anchor.parentElement.insertBefore(btn, anchor);
   syncSidebarBtn();
 }
 

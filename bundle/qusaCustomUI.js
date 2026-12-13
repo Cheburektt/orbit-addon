@@ -1729,6 +1729,7 @@ function getDefaultConfig() {
     deeplApiKey: '',
     thoughtTranslateEnabled: true,
     animatedTypingEnabled: true,
+    multiAccountEnabled: false,
     hideAccountNames: false,
     islandLyricsEnabled: false,
     coverBeatPulse: true,
@@ -5776,8 +5777,110 @@ function injectStyles(cfg) {
       background: rgba(3, 6, 12, 0.66);
     }
     #qusa-theme-modal.open,
-    #qusa-custom-model-modal.open {
+    #qusa-custom-model-modal.open,
+    #qusa-multi-acc-warn-modal.open {
       display: flex;
+    }
+    #qusa-multi-acc-warn-modal {
+      position: fixed;
+      inset: 0;
+      z-index: 100005;
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      background: rgba(3, 6, 14, 0.72);
+      backdrop-filter: blur(18px) saturate(140%);
+      -webkit-backdrop-filter: blur(18px) saturate(140%);
+      font-family: 'Google Sans', 'Product Sans', system-ui, -apple-system, sans-serif;
+      color: #f1f5f9;
+      animation: qusaModalFadeIn 0.2s ease;
+    }
+    .qusa-warn-card {
+      width: 100%;
+      max-width: 440px;
+      border-radius: 18px;
+      padding: 22px 22px 18px;
+      background: linear-gradient(155deg, rgba(30, 20, 22, 0.92), rgba(13, 17, 28, 0.94));
+      border: 1px solid rgba(248, 113, 113, 0.36);
+      box-shadow: 0 24px 64px rgba(0, 0, 0, 0.62), inset 0 1px 0 rgba(255, 255, 255, 0.12);
+      animation: qusaCardPop 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+      box-sizing: border-box;
+    }
+    .qusa-warn-head {
+      display: flex;
+      align-items: center;
+      gap: 11px;
+      margin-bottom: 12px;
+    }
+    .qusa-warn-icon {
+      width: 36px;
+      height: 36px;
+      border-radius: 11px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      flex-shrink: 0;
+      background: rgba(239, 68, 68, 0.18);
+      border: 1px solid rgba(248, 113, 113, 0.42);
+      color: #fca5a5;
+      font-size: 18px;
+    }
+    .qusa-warn-title {
+      font-size: 16px;
+      font-weight: 700;
+      color: #fef2f2;
+      line-height: 1.25;
+    }
+    .qusa-warn-body {
+      font-size: 13px;
+      line-height: 1.5;
+      color: rgba(226, 232, 240, 0.88);
+      display: flex;
+      flex-direction: column;
+      gap: 9px;
+      margin-bottom: 18px;
+    }
+    .qusa-warn-body b {
+      color: #fecaca;
+      font-weight: 600;
+    }
+    .qusa-warn-note {
+      padding: 10px 12px;
+      border-radius: 11px;
+      background: rgba(239, 68, 68, 0.11);
+      border: 1px solid rgba(248, 113, 113, 0.25);
+      font-size: 12px;
+      line-height: 1.45;
+      color: #fecaca;
+    }
+    .qusa-warn-actions {
+      display: flex;
+      justify-content: flex-end;
+      gap: 9px;
+    }
+    .qusa-warn-btn {
+      padding: 8px 15px;
+      border-radius: 10px;
+      font-size: 12.5px;
+      font-weight: 600;
+      cursor: pointer;
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      background: rgba(255, 255, 255, 0.08);
+      color: #e2e8f0;
+      transition: background 0.16s ease, border-color 0.16s ease, transform 0.12s ease;
+    }
+    .qusa-warn-btn:hover {
+      background: rgba(255, 255, 255, 0.15);
+    }
+    .qusa-warn-btn.danger {
+      background: linear-gradient(135deg, rgba(220, 38, 38, 0.88), rgba(185, 28, 28, 0.92));
+      border-color: rgba(252, 165, 165, 0.45);
+      color: #ffffff;
+      box-shadow: 0 4px 16px rgba(220, 38, 38, 0.35);
+    }
+    .qusa-warn-btn.danger:hover {
+      background: linear-gradient(135deg, rgba(239, 68, 68, 0.96), rgba(220, 38, 38, 0.96));
     }
     @keyframes qusaModalFadeIn {
       from { opacity: 0; }
@@ -8655,7 +8758,8 @@ function startCanvasFx(theme, cfg) {
       }
       ctx.globalAlpha = 1;
       const modalBlockingRain = Boolean(
-        document.querySelector('[role="dialog"], #qusa-theme-modal.open, #qusa-custom-model-modal.open, #qusa-pets-modal.open') ||
+        document.querySelector('#qusa-theme-modal.open, #qusa-custom-model-modal.open, #qusa-pets-modal.open') ||
+        [...document.querySelectorAll('[role="dialog"]')].some((d) => isRealBlockingDialog(d)) ||
         (document.body && document.body.getAttribute('data-qusa-lightbox-open') === '1')
       );
       if (validComp && !modalBlockingRain) {
@@ -9143,6 +9247,15 @@ async function refreshAccountsCache() {
   return __qusaAccountsCache;
 }
 
+function isMultiAccountEnabled(cfgOverride) {
+  try {
+    const c = cfgOverride || loadConfig();
+    return Boolean(c && c.multiAccountEnabled);
+  } catch {
+    return false;
+  }
+}
+
 function isHideAccountNamesEnabled() {
   try {
     const c = loadConfig();
@@ -9150,6 +9263,75 @@ function isHideAccountNamesEnabled() {
   } catch {
     return false;
   }
+}
+
+function openMultiAccountWarningModal(onConfirm, onCancel) {
+  let modal = document.getElementById('qusa-multi-acc-warn-modal');
+  if (!modal) {
+    modal = document.createElement('div');
+    modal.id = 'qusa-multi-acc-warn-modal';
+    modal.setAttribute('data-qusa-skip', '1');
+    document.body.appendChild(modal);
+  }
+  const liveCfg = loadConfig();
+  const isRu = Boolean(liveCfg && liveCfg.ruEnabled !== false);
+  modal.innerHTML = isRu
+    ? `
+      <div class="qusa-warn-card" role="alertdialog" aria-modal="true">
+        <div class="qusa-warn-head">
+          <div class="qusa-warn-icon">⚠️</div>
+          <div class="qusa-warn-title">Внимание: Мультиаккаунтинг</div>
+        </div>
+        <div class="qusa-warn-body">
+          <div>Использование нескольких аккаунтов Google на одном устройстве для обхода лимитов и квот нарушает правила Google (ToS) и <b>может привести к блокировке аккаунтов</b>, включая основной.</div>
+          <div class="qusa-warn-note">Ты включаешь эту функцию исключительно <b>на свой страх и риск</b>. Авторы Orbit и Antigravity Rust не несут ответственности за возможные ограничения, сбросы или баны со стороны Google.</div>
+        </div>
+        <div class="qusa-warn-actions">
+          <button type="button" class="qusa-warn-btn" id="qusa-ma-warn-cancel">Отмена</button>
+          <button type="button" class="qusa-warn-btn danger" id="qusa-ma-warn-accept">На свой страх и риск — включить</button>
+        </div>
+      </div>
+    `
+    : `
+      <div class="qusa-warn-card" role="alertdialog" aria-modal="true">
+        <div class="qusa-warn-head">
+          <div class="qusa-warn-icon">⚠️</div>
+          <div class="qusa-warn-title">Warning: Multi-Accounting</div>
+        </div>
+        <div class="qusa-warn-body">
+          <div>Switching multiple Google accounts on the same machine to bypass quotas violates Google ToS and <b>may result in account suspension or bans</b>, including your main account.</div>
+          <div class="qusa-warn-note">You enable this feature strictly <b>at your own risk</b>. Orbit and Antigravity Rust authors are not responsible for any restrictions or bans from Google.</div>
+        </div>
+        <div class="qusa-warn-actions">
+          <button type="button" class="qusa-warn-btn" id="qusa-ma-warn-cancel">Cancel</button>
+          <button type="button" class="qusa-warn-btn danger" id="qusa-ma-warn-accept">Enable at my own risk</button>
+        </div>
+      </div>
+    `;
+
+  const close = (confirmed) => {
+    modal.classList.remove('open');
+    document.removeEventListener('keydown', onKey, true);
+    if (confirmed) {
+      if (typeof onConfirm === 'function') onConfirm();
+    } else if (typeof onCancel === 'function') {
+      onCancel();
+    }
+  };
+  const onKey = (e) => {
+    if (e.key === 'Escape') {
+      e.preventDefault();
+      e.stopPropagation();
+      close(false);
+    }
+  };
+  modal.onclick = (e) => {
+    if (e.target === modal) close(false);
+  };
+  modal.querySelector('#qusa-ma-warn-cancel')?.addEventListener('click', () => close(false));
+  modal.querySelector('#qusa-ma-warn-accept')?.addEventListener('click', () => close(true));
+  document.addEventListener('keydown', onKey, true);
+  modal.classList.add('open');
 }
 
 function updateAccountsButtonUI() {
@@ -9181,6 +9363,10 @@ function closeAccountsPopover() {
 }
 
 async function openAccountsPopover(anchorEl) {
+  if (!isMultiAccountEnabled()) {
+    closeAccountsPopover();
+    return;
+  }
   let pop = document.getElementById('qusa-accounts-popover');
   if (!pop) {
     pop = document.createElement('div');
@@ -9308,6 +9494,12 @@ async function openAccountsPopover(anchorEl) {
 }
 
 function syncLoginScreenAccountsPill() {
+  if (!isMultiAccountEnabled()) {
+    const oldPill = document.getElementById('qusa-login-accounts-pill');
+    if (oldPill) oldPill.remove();
+    closeAccountsPopover();
+    return;
+  }
   const isLoginScreen = !document.querySelector('[data-qusa-sidebar="1"]') &&
     Boolean(document.body && /(Welcome to Antigravity|Добро пожаловать в Antigravity|Continue with Google|Войти через Google)/i.test(document.body.innerText || ''));
   let pill = document.getElementById('qusa-login-accounts-pill');
@@ -9345,12 +9537,24 @@ function mountStyleButtonNextToSettings(cfg) {
   const oldFab = document.getElementById('qusa-style-fab');
   if (oldFab) oldFab.remove();
 
+  const multiAccOn = isMultiAccountEnabled(cfg);
   const existingStyle = document.getElementById('qusa-sidebar-style-btn');
   const existingPets = document.getElementById('qusa-sidebar-pets-btn');
-  const existingAcc = document.getElementById('qusa-sidebar-accounts-btn');
+  let existingAcc = document.getElementById('qusa-sidebar-accounts-btn');
+  if (!multiAccOn && existingAcc) {
+    existingAcc.remove();
+    existingAcc = null;
+    closeAccountsPopover();
+  }
   mountCodeWorkSwitcher(cfg);
   syncLoginScreenAccountsPill();
-  if (existingStyle && document.body.contains(existingStyle) && existingPets && document.body.contains(existingPets) && existingAcc && document.body.contains(existingAcc)) return;
+  const accReady = multiAccOn ? Boolean(existingAcc && document.body.contains(existingAcc)) : !existingAcc;
+  if (existingStyle && document.body.contains(existingStyle) && existingPets && document.body.contains(existingPets) && accReady) {
+    if (typeof window.__qusaMountSidebarMusicButton === 'function') {
+      window.__qusaMountSidebarMusicButton();
+    }
+    return;
+  }
 
   const candidates = document.querySelectorAll('button, a, [role="button"]');
   let settingsBtn = null;
@@ -9424,8 +9628,8 @@ function mountStyleButtonNextToSettings(cfg) {
     settingsRowContainer.parentElement.insertBefore(petsBtnEl, settingsRowContainer);
   }
 
-  // Mount Account Switcher button directly ABOVE "Питомцы"
-  if ((!existingAcc || !document.body.contains(existingAcc)) && petsBtnEl && petsBtnEl.parentElement) {
+  // Mount Account Switcher button directly ABOVE "Питомцы" ONLY when Multi-Accounting is explicitly enabled
+  if (multiAccOn && (!existingAcc || !document.body.contains(existingAcc)) && petsBtnEl && petsBtnEl.parentElement) {
     const accBtn = document.createElement('button');
     accBtn.id = 'qusa-sidebar-accounts-btn';
     accBtn.type = 'button';
@@ -10752,6 +10956,10 @@ function createStyleUI(cfg) {
                 <input type="checkbox" id="qusa-carbon-toggle" />
               </div>
               <div class="qusa-row">
+                <span id="qusa-multi-acc-label">Мультиаккаунтинг</span>
+                <input type="checkbox" id="qusa-multi-acc-toggle" />
+              </div>
+              <div class="qusa-row" id="qusa-hide-acc-row">
                 <span>Скрывать аккаунт (Аккаунт 1, 2…)</span>
                 <input type="checkbox" id="qusa-hide-acc-toggle" />
               </div>
@@ -11146,6 +11354,8 @@ function createStyleUI(cfg) {
       if (tabMod) tabMod.textContent = isRu ? 'Модели' : 'Models';
       const sideBtnSpan = document.querySelector('#qusa-theme-btn span');
       if (sideBtnSpan) sideBtnSpan.textContent = isRu ? 'Стиль' : 'Style';
+      const multiAccLbl = document.getElementById('qusa-multi-acc-label');
+      if (multiAccLbl) multiAccLbl.textContent = isRu ? 'Мультиаккаунтинг' : 'Multi-accounting';
     };
     const setUiLanguage = (isRu) => {
       cfg.ruEnabled = Boolean(isRu);
@@ -11755,7 +11965,46 @@ function createStyleUI(cfg) {
       });
     }
 
+    const multiAccToggle = document.getElementById('qusa-multi-acc-toggle');
+    const hideAccRow = document.getElementById('qusa-hide-acc-row');
     const hideAccToggle = document.getElementById('qusa-hide-acc-toggle');
+    const syncMultiAccRows = () => {
+      const enabled = Boolean(cfg.multiAccountEnabled);
+      if (multiAccToggle) multiAccToggle.checked = enabled;
+      if (hideAccRow) {
+        hideAccRow.style.opacity = enabled ? '1' : '0.45';
+        hideAccRow.style.pointerEvents = enabled ? 'auto' : 'none';
+      }
+      if (hideAccToggle) hideAccToggle.disabled = !enabled;
+    };
+    if (multiAccToggle) {
+      syncMultiAccRows();
+      multiAccToggle.addEventListener('change', () => {
+        if (multiAccToggle.checked) {
+          // Keep OFF until user explicitly accepts the warning modal!
+          multiAccToggle.checked = false;
+          openMultiAccountWarningModal(
+            () => {
+              cfg.multiAccountEnabled = true;
+              saveConfig(cfg);
+              syncMultiAccRows();
+              mountStyleButtonNextToSettings(cfg);
+              refreshAccountsCache();
+            },
+            () => {
+              cfg.multiAccountEnabled = false;
+              syncMultiAccRows();
+            }
+          );
+        } else {
+          cfg.multiAccountEnabled = false;
+          saveConfig(cfg);
+          syncMultiAccRows();
+          closeAccountsPopover();
+          mountStyleButtonNextToSettings(cfg);
+        }
+      });
+    }
     if (hideAccToggle) {
       hideAccToggle.checked = Boolean(cfg.hideAccountNames);
       hideAccToggle.addEventListener('change', () => {
@@ -12207,10 +12456,27 @@ function registerKnownModel(cfg, rawName, fromConfirmedModelMenu) {
   return false;
 }
 
+function isOrchestratorText(text) {
+  return /\b(orchestrator|main\s+agent|subagent|agent\s+mode|swarm|router)\b|оркестратор|основной\s+агент|субагент/i.test(String(text || ''));
+}
+
 function isMainModelPickerMenu(menu, realRows) {
   if (!menu) return false;
-  // Require at least 4 distinct real model items so View Usage / Effort submenus never match
+  if (menu.getAttribute('data-qusa-submenu-glass') === '1' || menu.getAttribute('data-qusa-orch-submenu') === '1') return false;
+  if (menu.closest('[data-qusa-submenu-glass="1"], [data-qusa-orch-submenu="1"]')) return false;
+  // Never treat a secondary Radix popper (e.g. Orchestrator flyout submenu) as a second main model picker!
+  const existingMainWrap = document.querySelector('[data-qusa-main-model-wrapper="1"]');
+  if (existingMainWrap && existingMainWrap.isConnected) {
+    const er = existingMainWrap.getBoundingClientRect();
+    const myWrap = menu.closest('[data-radix-popper-content-wrapper]');
+    if (er.width >= 150 && er.height >= 110 && myWrap && myWrap !== existingMainWrap && !existingMainWrap.contains(menu)) {
+      return false;
+    }
+  }
+  // Require at least 4 distinct real model items (and at least 3 non-Orchestrator rows) so Orchestrator / Usage / Effort submenus never match
   if (!realRows || realRows.length < 4) return false;
+  const nonOrchCount = realRows.filter((r) => !isOrchestratorText(r.orig + ' ' + ((r.row && r.row.textContent) || ''))).length;
+  if (nonOrchCount < 3) return false;
 
   // Inspect ONLY direct menu items (ignore nested Effort or Usage submenus opened inside the same wrapper!)
   const directItems = [...menu.querySelectorAll('[role="menuitem"], [role="option"], [role="menuitemradio"]')].filter((el) => {
@@ -12245,14 +12511,25 @@ function isMainModelPickerMenu(menu, realRows) {
 function findModelMenuContainers() {
   const menus = [];
   const candidates = document.querySelectorAll('[role="menu"], [role="listbox"], [data-radix-popper-content-wrapper], [class*="popover"], [class*="Popover"], [class*="dropdown"], [class*="Dropdown"]');
+  const existingMainWrap = document.querySelector('[data-qusa-main-model-wrapper="1"]');
+  const hasVisibleMainWrap = Boolean(
+    existingMainWrap && existingMainWrap.isConnected &&
+    existingMainWrap.getBoundingClientRect().width >= 150 &&
+    existingMainWrap.getBoundingClientRect().height >= 110
+  );
   const matchesMainModelList = (inner) => {
     if (!inner) return false;
-    if (inner.closest('#qusa-theme-modal, #qusa-custom-model-modal, #qusa-carbon-sub, #qusa-cm-effort-sub, #qusa-split-model-sub, #qusa-split-effort-sub')) return false;
+    if (inner.getAttribute('data-qusa-submenu-glass') === '1' || inner.getAttribute('data-qusa-orch-submenu') === '1') return false;
+    if (inner.closest('#qusa-theme-modal, #qusa-custom-model-modal, #qusa-carbon-sub, #qusa-cm-effort-sub, #qusa-split-model-sub, #qusa-split-effort-sub, [data-qusa-submenu-glass="1"], [data-qusa-orch-submenu="1"]')) return false;
+    if (hasVisibleMainWrap) {
+      const wrap = inner.closest('[data-radix-popper-content-wrapper]');
+      if (wrap && wrap !== existingMainWrap && !existingMainWrap.contains(inner)) return false;
+    }
     const rect = inner.getBoundingClientRect();
     if (rect.width < 150 || rect.height < 110) return false;
-    if (inner.querySelectorAll('[data-qusa-orig-model]').length >= 4) return true;
+    if (inner.querySelectorAll('[data-qusa-orig-model]:not([data-qusa-orchestrator="1"])').length >= 3) return true;
     const txt = inner.textContent || '';
-    const matches = txt.match(/\b(Gemini|Claude|GPT|DeepSeek|Argon|Carbon|Neon|Orchestrator|Sonnet|Opus|Flash)\b|Оркестратор|Неон/gi);
+    const matches = txt.match(/\b(Gemini|Claude|GPT|DeepSeek|Argon|Carbon|Neon|Hydrogen|Sonnet|Opus|Flash)\b|Неон/gi);
     let count = matches ? matches.length : 0;
     if (count < 4) {
       const liveCfg = loadConfig();
@@ -12266,10 +12543,14 @@ function findModelMenuContainers() {
     return count >= 4;
   };
   for (const el of candidates) {
-    if (el.closest('#qusa-theme-modal, #qusa-custom-model-modal, #qusa-carbon-sub, #qusa-cm-effort-sub')) continue;
-    // Check nested menus FIRST, AND if none of the nested menus is the main model list (e.g. a nested Effort submenu opened inside `el`!),
-    // STILL check `el` itself so custom models NEVER disappear when hovering an Effort or Usage submenu!
-    const nested = [...el.querySelectorAll('[role="menu"], [role="listbox"]')].filter(matchesMainModelList);
+    if (el.closest('#qusa-theme-modal, #qusa-custom-model-modal, #qusa-carbon-sub, #qusa-cm-effort-sub, [data-qusa-submenu-glass="1"], [data-qusa-orch-submenu="1"]')) continue;
+    // Prefer the direct primary menu (never let a nested submenu like Orchestrator's flyout replace the main menu!)
+    const nested = [...el.querySelectorAll('[role="menu"], [role="listbox"]')].filter((n) => {
+      if (n.getAttribute('data-qusa-submenu-glass') === '1' || n.getAttribute('data-qusa-orch-submenu') === '1') return false;
+      const outerMenu = n.parentElement && n.parentElement.closest('[role="menu"], [role="listbox"]');
+      if (outerMenu && outerMenu !== el && el.contains(outerMenu)) return false;
+      return matchesMainModelList(n);
+    });
     if (nested.length > 0) {
       for (const n of nested) {
         if (!menus.includes(n)) menus.push(n);
@@ -12278,44 +12559,89 @@ function findModelMenuContainers() {
       if (!menus.includes(el)) menus.push(el);
     }
   }
-  // Deduplicate: if both an outer wrapper and an inner menu matched, keep the innermost one
-  return menus.filter((m) => !menus.some((other) => other !== m && m.contains(other)));
+  // Deduplicate: if both an outer wrapper and an inner menu matched, keep the innermost one (except never drop a real menu in favor of a nested submenu)
+  return menus.filter((m) => !menus.some((other) => other !== m && m.contains(other) && !other.matches('[data-qusa-submenu-glass="1"], [data-qusa-orch-submenu="1"]')));
 }
 
-function findRealModelRows(menu) {
+function isInsideNestedFlyoutOfMenu(el, menu) {
+  let cur = el ? el.parentElement : null;
+  while (cur && cur !== menu && cur !== document.body) {
+    if (
+      cur.matches('[role="menu"], [role="listbox"], [data-radix-menu-content], [data-radix-popper-content-wrapper], [data-qusa-submenu-glass="1"], [data-qusa-orch-submenu="1"]')
+    ) {
+      return true;
+    }
+    try {
+      const cs = getComputedStyle(cur);
+      if (cs.position === 'fixed' || cs.position === 'absolute') {
+        const cr = cur.getBoundingClientRect();
+        const mr = menu.getBoundingClientRect();
+        const isOutsideMainBox = cr.left >= mr.right - 20 || cr.right <= mr.left + 20;
+        if (cr.width >= 90 && cr.height >= 44 && isOutsideMainBox) {
+          return true;
+        }
+      }
+    } catch {}
+    cur = cur.parentElement;
+  }
+  return false;
+}
+
+function findRealModelRows(menu, readOnly) {
   const candidates = menu.querySelectorAll('[role="menuitem"], [role="option"], [role="menuitemradio"], button, li, div');
   const rawMatches = [];
   for (const row of candidates) {
     if (row.classList.contains('qusa-native-custom-model') || row.closest('.qusa-native-custom-model')) continue;
     if (row.getAttribute('data-qusa-skip') === '1' || row.closest('.qusa-split-cat-row, #qusa-claude-effort-bar, #qusa-split-model-sub, #qusa-split-effort-sub')) continue;
+    // CRITICAL: NEVER descend into nested flyout submenus (Orchestrator model chooser / Effort / View Usage)!
+    if (isInsideNestedFlyoutOfMenu(row, menu)) {
+      if (!readOnly) {
+        row.removeAttribute('data-qusa-split-hidden');
+        row.removeAttribute('data-qusa-orig-model');
+      }
+      continue;
+    }
 
-    // Skip huge container divs (we only want single model rows ~22..54px tall; note display:none split-hidden rows have height 0 -> still allowed!)
+    // Skip huge container divs (allow up to 92px tall for 2-line rows like Orchestrator with subtitle; display:none split-hidden rows have height 0 -> still allowed!)
     const rRect = row.getBoundingClientRect();
-    if (rRect.height > 0 && (rRect.height < 18 || rRect.height > 54)) continue;
+    if (rRect.height > 0 && (rRect.height < 18 || rRect.height > 92)) continue;
 
     const fullRowText = (row.textContent || '').trim();
-    if (!fullRowText || fullRowText.length > 90) continue;
+    if (!fullRowText || fullRowText.length > 140) continue;
     // Never treat View Usage / Effort levels / Usage section headers ("Модели Gemini", "Модели Claude и GPT", etc.) as model rows!
     if (/^(View Usage|Использование|Usage|Model|Модель|Low|Medium|High|Max|Низкий|Средний|Высокий|Макс\.?|Gemini Models|Модели Gemini|Claude and GPT models?|Модели Claude и GPT|Модели Claude|Google AI Pro|Google AI Ultra|Upgrade to AI Ultra|Перейти на AI Ultra|Higher limits on AI Ultra|Выше лимиты на AI Ultra)$/i.test(fullRowText)) {
-      row.removeAttribute('data-qusa-split-hidden');
-      row.removeAttribute('data-qusa-orig-model');
+      if (!readOnly) {
+        row.removeAttribute('data-qusa-split-hidden');
+        row.removeAttribute('data-qusa-orig-model');
+      }
       continue;
     }
     if (/\b(View Usage|Использование|Gemini Models|Модели Gemini|Claude and GPT|Модели Claude|Недельный лимит|Weekly limit|Лимит за 5ч|5h limit|Сброс через|Resets in)\b/i.test(fullRowText)) {
-      row.removeAttribute('data-qusa-split-hidden');
-      row.removeAttribute('data-qusa-orig-model');
+      if (!readOnly) {
+        row.removeAttribute('data-qusa-split-hidden');
+        row.removeAttribute('data-qusa-orig-model');
+      }
       continue;
     }
-    // Never match anything inside a Usage flyout card!
-    const subHost = row.closest('[data-qusa-submenu-glass="1"]');
-    if (subHost && /(Недельный лимит|Weekly limit|Лимит за 5ч|5h limit|Сброс через|Resets in|Google AI Pro|Upgrade to AI Ultra)/i.test(subHost.textContent || '')) {
-      row.removeAttribute('data-qusa-split-hidden');
-      row.removeAttribute('data-qusa-orig-model');
+    // Never match anything inside a Usage or Orchestrator flyout card!
+    const subHost = row.closest('[data-qusa-submenu-glass="1"], [data-qusa-orch-submenu="1"]');
+    if (subHost) {
+      if (!readOnly) {
+        row.removeAttribute('data-qusa-split-hidden');
+        row.removeAttribute('data-qusa-orig-model');
+      }
       continue;
     }
 
     const liveCfgForLookup = loadConfig();
     let orig = resolveOriginalModelName(row.getAttribute('data-qusa-orig-model'), liveCfgForLookup);
+    // If this row mentions Orchestrator (even alongside a renamed sub-model badge like "Alisa GPT"), ALWAYS keep it as Orchestrator!
+    if (isOrchestratorText(fullRowText)) {
+      if (!orig || !isOrchestratorText(orig)) {
+        const orchMatch = fullRowText.match(/Orchestrator(?:\s*\([^)]+\))?|Оркестратор(?:\s*\([^)]+\))?/i);
+        orig = orchMatch ? orchMatch[0].trim() : 'Orchestrator';
+      }
+    }
     if (!orig) {
       const walker = document.createTreeWalker(row, NodeFilter.SHOW_TEXT);
       let n = walker.nextNode();
@@ -12351,18 +12677,24 @@ function findRealModelRows(menu) {
     const hasAncestorInList = rawMatches.some((other) => other !== item && other.row.contains(item.row));
     if (hasAncestorInList) continue;
 
-    item.row.setAttribute('data-qusa-orig-model', item.orig);
-    if (!item.row.querySelector('[data-qusa-model-title]')) {
-      const liveCfgTitle = loadConfig();
-      const walker = document.createTreeWalker(item.row, NodeFilter.SHOW_TEXT);
-      let n = walker.nextNode();
-      while (n) {
-        const t = (n.nodeValue || '').trim();
-        if (t && (reverseLookupRenamedModel(t, liveCfgTitle) || MODEL_NAME_RE.test(t)) && n.parentElement) {
-          n.parentElement.setAttribute('data-qusa-model-title', item.orig);
-          break;
+    if (!readOnly) {
+      item.row.setAttribute('data-qusa-orig-model', item.orig);
+      if (isOrchestratorText(item.orig + ' ' + (item.row.textContent || ''))) {
+        item.row.setAttribute('data-qusa-orchestrator', '1');
+        item.row.removeAttribute('data-qusa-split-hidden');
+      }
+      if (!item.row.querySelector('[data-qusa-model-title]')) {
+        const liveCfgTitle = loadConfig();
+        const walker = document.createTreeWalker(item.row, NodeFilter.SHOW_TEXT);
+        let n = walker.nextNode();
+        while (n) {
+          const t = (n.nodeValue || '').trim();
+          if (t && (reverseLookupRenamedModel(t, liveCfgTitle) || MODEL_NAME_RE.test(t)) && n.parentElement) {
+            n.parentElement.setAttribute('data-qusa-model-title', item.orig);
+            break;
+          }
+          n = walker.nextNode();
         }
-        n = walker.nextNode();
       }
     }
     out.push(item);
@@ -12499,15 +12831,20 @@ function findNativeEffortFlyoutCards() {
     }
   } catch {}
 
+  // Never suppress flyouts while the user is actively hovering the Orchestrator row!
+  const isOrchHoveredNow = Boolean(document.querySelector('[data-qusa-orchestrator="1"]:hover'))
+    || (Date.now() - (window.__qusaOrchHoveredAt || 0) < 450);
+
   const all = document.querySelectorAll('[role="menu"], [data-radix-menu-content], [data-radix-popper-content-wrapper] > div, [data-qusa-submenu-glass="1"], div');
   for (const el of all) {
     if (!el.isConnected) continue;
     if (el.id && el.id.startsWith('qusa-')) continue;
-    if (el.getAttribute('data-qusa-main-model-wrapper') === '1' || el.getAttribute('data-qusa-claude-effort') === '1') continue;
-    if (el.closest('#qusa-theme-modal, #qusa-custom-model-modal, #qusa-pets-modal, #qusa-claude-effort-bar, #qusa-split-model-sub, #qusa-split-effort-sub, #qusa-cm-effort-sub, #qusa-newchat-board, #qusa-music-app')) continue;
+    if (el.getAttribute('data-qusa-main-model-wrapper') === '1' || el.getAttribute('data-qusa-claude-effort') === '1' || el.getAttribute('data-qusa-orch-submenu') === '1') continue;
+    if (el.closest('#qusa-theme-modal, #qusa-custom-model-modal, #qusa-pets-modal, #qusa-claude-effort-bar, #qusa-split-model-sub, #qusa-split-effort-sub, #qusa-cm-effort-sub, #qusa-newchat-board, #qusa-music-app, [data-qusa-orch-submenu="1"]')) continue;
     // NEVER match the main model menu or any ancestor containing it!
     if (mainMenus.some((mm) => mm === el || el.contains(mm))) continue;
-    if (el.querySelector('[data-qusa-orig-model], #qusa-claude-effort-bar, .qusa-split-cat-row, .qusa-native-custom-model')) continue;
+    if (el.querySelector('[data-qusa-orig-model], #qusa-claude-effort-bar, .qusa-split-cat-row, .qusa-native-custom-model, img.qusa-custom-model-icon')) continue;
+    if (isOrchHoveredNow) continue;
 
     const r = el.getBoundingClientRect();
     if (r.width < 70 || r.width > 420 || r.height < 42 || r.height > 480) continue;
@@ -12515,7 +12852,7 @@ function findNativeEffortFlyoutCards() {
     if (!txt || txt.length < 6 || txt.length > 900) continue;
 
     // Exclude any container mentioning model names, Orchestrator, View Usage, or renamed model aliases!
-    if (/\b(Gemini|Claude|GPT|DeepSeek|Argon|Carbon|Neon|Hydrogen|Orchestrator|Sonnet|Opus|Flash|View Usage)\b|Оркестратор|Использование/i.test(txt)) continue;
+    if (/\b(Gemini|Claude|GPT|DeepSeek|Argon|Carbon|Neon|Hydrogen|Orchestrator|Swarm|Agent|Router|Auto|Model|Sonnet|Opus|Flash|View Usage)\b|Оркестратор|Рой|Агент|Авто|Модел|Использование/i.test(txt)) continue;
     const txtLow = txt.toLowerCase();
     if (renameAliases.length > 0 && renameAliases.some((al) => txtLow.includes(al))) continue;
 
@@ -13002,9 +13339,18 @@ function syncModelDropdowns(cfg) {
       if (!curCfg || !curCfg.claudeEffortBar) return;
       const t = ev.target;
       if (!t || !t.closest) return;
-      if (t.closest('#qusa-split-model-sub, #qusa-split-effort-sub, #qusa-claude-effort-bar, .qusa-split-cat-row')) return;
+      if (t.closest('#qusa-split-model-sub, #qusa-split-effort-sub, #qusa-claude-effort-bar, .qusa-split-cat-row, [data-qusa-orchestrator="1"], [data-qusa-submenu-glass="1"], [data-qusa-orch-submenu="1"]')) return;
+      // NEVER block hover on Orchestrator row (even before data-qusa-orchestrator is tagged) or inside any secondary flyout popper!
+      const anyMenuItem = t.closest('[role="menuitem"], [role="option"], [role="menuitemradio"]');
+      if (anyMenuItem && isOrchestratorText(anyMenuItem.textContent || '')) return;
+      const popWrap = t.closest('[data-radix-popper-content-wrapper]');
+      if (popWrap && popWrap.getAttribute('data-qusa-main-model-wrapper') !== '1') return;
       const modelRow = t.closest('[data-qusa-orig-model]');
       if (!modelRow || modelRow.getAttribute('data-qusa-orchestrator') === '1' || modelRow.hasAttribute('data-qusa-trigger-orig')) return;
+      const rowOrig = modelRow.getAttribute('data-qusa-orig-model') || '';
+      if (isOrchestratorText(rowOrig + ' ' + (modelRow.textContent || ''))) return;
+      const fam = getModelFamily(rowOrig, curCfg);
+      if (fam !== 'gemini' && fam !== 'claude') return;
       if (!modelRow.closest('[role="menu"], [role="listbox"], [data-radix-menu-content], [data-radix-popper-content-wrapper]')) return;
       ev.stopImmediatePropagation();
     };
@@ -13062,10 +13408,11 @@ function syncModelDropdowns(cfg) {
   const isStandaloneOverrideActive = Boolean(getActiveCustomModel(cfg));
 
   for (const menu of mainMenus) {
-    const realRows = findRealModelRows(menu);
-    if (!isMainModelPickerMenu(menu, realRows)) {
+    const previewRows = findRealModelRows(menu, true);
+    if (!isMainModelPickerMenu(menu, previewRows)) {
       continue;
     }
+    const realRows = findRealModelRows(menu, false);
     if (isStandaloneOverrideActive) {
       menu.setAttribute('data-qusa-override-active', '1');
     } else {
@@ -13077,9 +13424,10 @@ function syncModelDropdowns(cfg) {
     let addedNew = false;
     for (const { row, orig } of realRows) {
       if (registerKnownModel(cfg, orig, true)) addedNew = true;
-      const isOrch = /\b(orchestrator|main\s+agent|subagent|agent\s+mode)\b|оркестратор|основной\s+агент/i.test(orig + ' ' + (row.textContent || ''));
+      const isOrch = isOrchestratorText(orig + ' ' + (row.textContent || ''));
       if (isOrch) {
         row.setAttribute('data-qusa-orchestrator', '1');
+        row.removeAttribute('data-qusa-split-hidden');
       } else {
         row.removeAttribute('data-qusa-orchestrator');
       }
@@ -13151,7 +13499,10 @@ function syncModelDropdowns(cfg) {
         row.setAttribute('data-qusa-real-bound', '1');
         // When Claude reasoning bar is ON, stop ALL hover/pointer events on LLM rows from opening native effort flyout (NEVER block Orchestrator!)
         const blockSubHover = (ev) => {
-          if (row.getAttribute('data-qusa-orchestrator') === '1') return;
+          if (row.getAttribute('data-qusa-orchestrator') === '1' || isOrchestratorText(orig + ' ' + (row.textContent || ''))) return;
+          if (row.closest('[data-qusa-orchestrator="1"], [data-qusa-submenu-glass="1"], [data-qusa-orch-submenu="1"]')) return;
+          const fam = getModelFamily(orig, loadConfig());
+          if (fam !== 'gemini' && fam !== 'claude') return;
           const liveCfg = loadConfig();
           if (liveCfg && liveCfg.claudeEffortBar && !isSelectingCustomBase && !window.__qusaProbingEffort && ev.isTrusted) {
             ev.stopImmediatePropagation();
@@ -13164,6 +13515,14 @@ function syncModelDropdowns(cfg) {
         row.addEventListener('mouseover', blockSubHover, true);
         row.addEventListener('mouseenter', () => {
           window.__qusaLastHoveredModelOrig = orig;
+          if (row.getAttribute('data-qusa-orchestrator') === '1' || isOrchestratorText(orig + ' ' + (row.textContent || ''))) {
+            window.__qusaOrchHoveredAt = Date.now();
+            // Cancel any background effort probe immediately so its opacity:0 stylesheet never hides the Orchestrator flyout!
+            if (window.__qusaProbingEffort && typeof window.__qusaCancelEffortProbe === 'function') {
+              window.__qusaCancelEffortProbe();
+            }
+            document.querySelectorAll('[data-qusa-native-effort-sub="1"]').forEach((el) => el.removeAttribute('data-qusa-native-effort-sub'));
+          }
           const sub = document.getElementById('qusa-cm-effort-sub');
           if (sub) sub.style.display = 'none';
           const ssub = document.getElementById('qusa-split-model-sub');
@@ -13181,7 +13540,8 @@ function syncModelDropdowns(cfg) {
             window.__qusaCancelEffortProbe();
           }
           if (isSelectingCustomBase) return;
-          if (row.getAttribute('data-qusa-orchestrator') === '1') return;
+          if (row.getAttribute('data-qusa-orchestrator') === '1' || isOrchestratorText(orig + ' ' + (row.textContent || ''))) return;
+          if (row.closest('[data-qusa-orchestrator="1"], [data-qusa-submenu-glass="1"], [data-qusa-orch-submenu="1"]')) return;
           if (row.getAttribute('data-qusa-carbon') === '1') return;
           const liveCfg = loadConfig();
           window.__qusaPendingEffortCommit = null;
@@ -14431,18 +14791,33 @@ function scrubDarkGradientsInRoot(root) {
   for (const el of candidates) checkNode(el);
 }
 
+function isRealBlockingDialog(el) {
+  if (!el || !el.isConnected) return false;
+  if (el.closest('[data-radix-popper-content-wrapper], #qusa-music-island, #qusa-music-popover, #qusa-accounts-popover')) return false;
+  const r = el.getBoundingClientRect();
+  if (r.width < 360 || r.height < 240) return false;
+  if (el.getAttribute('aria-modal') === 'true') return true;
+  return r.width >= 480 && r.height >= 340;
+}
+
 function tagActivePopoversAndDialogs() {
   const nodes = document.querySelectorAll('[role="dialog"], [role="alert"], [role="status"], [data-sonner-toast], [data-radix-toast-root]');
   for (const el of nodes) {
     if (el.id && el.id.startsWith('qusa-')) continue;
     if (el.closest('[data-qusa-skip]')) continue;
     if (el.matches('[role="dialog"]')) {
-      el.setAttribute('data-qusa-settings-frame', '1');
-      if (el.parentElement && el.parentElement !== document.body && el.parentElement.getAttribute('data-qusa-dialog-backdrop') !== '1') {
-        const pr = el.parentElement.getBoundingClientRect();
-        if (pr.width >= window.innerWidth * 0.95 && pr.height >= window.innerHeight * 0.95) {
-          el.parentElement.setAttribute('data-qusa-dialog-backdrop', '1');
+      if (isRealBlockingDialog(el)) {
+        el.setAttribute('data-qusa-settings-frame', '1');
+        if (el.parentElement && el.parentElement !== document.body && el.parentElement.getAttribute('data-qusa-dialog-backdrop') !== '1') {
+          const pr = el.parentElement.getBoundingClientRect();
+          if (pr.width >= window.innerWidth * 0.95 && pr.height >= window.innerHeight * 0.95) {
+            el.parentElement.setAttribute('data-qusa-dialog-backdrop', '1');
+          }
         }
+      } else {
+        // Small hover popover / tooltip with role="dialog" (e.g. hovering Settings!) -> glass popover, NOT a blocking modal!
+        el.removeAttribute('data-qusa-settings-frame');
+        el.setAttribute('data-qusa-popover-glass', '1');
       }
     } else if (!el.closest('[data-qusa-composer-box="1"], [data-qusa-toast-glass="1"]')) {
       el.setAttribute('data-qusa-toast-glass', '1');
@@ -14526,12 +14901,17 @@ function makeLayoutTranslucent(force) {
     }
 
     if (el.matches('[role="dialog"]')) {
-      el.setAttribute('data-qusa-settings-frame', '1');
-      if (el.parentElement && el.parentElement !== document.body) {
-        const pr = el.parentElement.getBoundingClientRect();
-        if (pr.width >= window.innerWidth * 0.95 && pr.height >= window.innerHeight * 0.95) {
-          el.parentElement.setAttribute('data-qusa-dialog-backdrop', '1');
+      if (isRealBlockingDialog(el)) {
+        el.setAttribute('data-qusa-settings-frame', '1');
+        if (el.parentElement && el.parentElement !== document.body) {
+          const pr = el.parentElement.getBoundingClientRect();
+          if (pr.width >= window.innerWidth * 0.95 && pr.height >= window.innerHeight * 0.95) {
+            el.parentElement.setAttribute('data-qusa-dialog-backdrop', '1');
+          }
         }
+      } else {
+        el.removeAttribute('data-qusa-settings-frame');
+        el.setAttribute('data-qusa-popover-glass', '1');
       }
       continue;
     }
@@ -19285,8 +19665,6 @@ function syncSubmenuGlassPortals() {
 
       const isUsageCard = /(Модели Gemini|Gemini Models|Модели Claude|Claude and GPT|Недельный лимит|Weekly limit|Лимит за 5ч|5h limit|Сброс через|Resets in)/i.test(txt);
       const isEffortCard = txt.length <= 180 && /(Низкий|Low)/i.test(txt) && /(Средний|Medium)/i.test(txt) && /(Высокий|High)/i.test(txt) && !MODEL_NAME_RE.test(txt);
-      if (!isUsageCard && !isEffortCard) continue;
-
       const r = d.getBoundingClientRect();
       if (r.width < 85 || r.width > 560 || r.height < 48 || r.height > 660) continue;
       // Skip if this div basically covers the parent menu itself instead of being a side flyout
@@ -19298,7 +19676,12 @@ function syncSubmenuGlassPortals() {
       const rad = parseFloat(cs.borderRadius) || 0;
       const hasBorder = (parseFloat(cs.borderTopWidth) || 0) > 0;
       const isOverlay = cs.position === 'fixed' || cs.position === 'absolute';
+      const isSideFlyout = isOverlay && (r.left >= pr.right - 22 || r.right <= pr.left + 22);
+      const isOrchSubCard = isSideFlyout && (MODEL_NAME_RE.test(txt) || isOrchestratorText(txt));
+      if (!isUsageCard && !isEffortCard && !isOrchSubCard) continue;
+
       if (rad >= 6 && (hasBorder || isOverlay)) {
+        if (isOrchSubCard) d.setAttribute('data-qusa-orch-submenu', '1');
         candidateFlyouts.push(d);
       }
     }
@@ -23126,7 +23509,10 @@ function syncNewChatActivityBoard(cfg) {
   const existing = document.getElementById('qusa-newchat-board');
   const composerCard = findComposerCard();
   const hasVisibleComposer = Boolean(composerCard && composerCard.getBoundingClientRect().width > 180 && composerCard.getBoundingClientRect().height > 36);
-  const hasBlockingView = Boolean(document.querySelector('[role="dialog"], [data-qusa-settings-frame="1"], [data-qusa-err-fullscreen="1"], #qusa-music-fullscreen.open, #qusa-music-app.open'));
+  const hasBlockingView = Boolean(
+    document.querySelector('[data-qusa-err-fullscreen="1"], #qusa-music-fullscreen.open, #qusa-music-app.open') ||
+    [...document.querySelectorAll('[role="dialog"], [data-qusa-settings-frame="1"]')].some((d) => isRealBlockingDialog(d))
+  );
   const hasChatMessages = document.querySelectorAll('.prose, [data-qusa-msg="1"], [data-testid*="user-message"], [data-testid*="assistant-message"], [data-testid*="turn"], [class*="UserMessage"], [class*="user-message"]').length > 0;
   // Detect ANY loading indicator (spinners, pulse skeletons, busy containers) so greeting NEVER pops up while a chat is loading!
   const hasLoadingSpinner = Boolean(document.querySelector(
