@@ -1,10 +1,10 @@
 {
-  "id": "qusa",
-  "name": "Qusa Custom UI",
-  "version": "2.39.0",
+  "id": "orbit",
+  "name": "Orbit Addon",
+  "version": "2.40.0",
   "ipcPrefix": "qusa:",
   "protocol": "agy-theme",
-  "sidecar": "qusa-addon.exe",
+  "sidecar": "orbit-addon.exe",
   "preload": "bridge.js",
   "scripts": [
     "qusaCustomUI.js",

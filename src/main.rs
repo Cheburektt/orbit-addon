@@ -89,7 +89,7 @@ async fn main() {
         println!("MUSIC_INIT_OK={}", init_v.get("ok").and_then(|v| v.as_bool()).unwrap_or(false));
         println!("SPOTIFY_STATUS_OK={}", sp.get("ok").and_then(|v| v.as_bool()).unwrap_or(false));
         println!("MD5_CHECK={}", md5::md5_hex(b"hello") == "5d41402abc4b2a76b9719d911017c592");
-        println!("QUSA_ADDON_SELF_TEST=OK");
+        println!("ORBIT_ADDON_SELF_TEST=OK");
         return;
     }
 

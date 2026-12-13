@@ -12,13 +12,13 @@ using System.Threading.Tasks;
 using System.Web.Script.Serialization;
 using System.Windows.Forms;
 
-namespace QusaAddonElectronSetup
+namespace OrbitAddonElectronSetup
 {
     internal static class Program
     {
-        internal const string AddonName = "Qusa Custom UI & Music (Electron Antigravity)";
-        internal const string AddonVersion = "2.39.0";
-        internal static readonly byte[] FooterMagic = Encoding.ASCII.GetBytes("QUSAELEC0001"); // 12 bytes
+        internal const string AddonName = "Orbit Addon (Electron Antigravity)";
+        internal const string AddonVersion = "2.40.0";
+        internal static readonly byte[] FooterMagic = Encoding.ASCII.GetBytes("ORBITELEC001"); // 12 bytes
 
         internal const long ExpectedSidecarBytes = __EXPECTED_SIDECAR_BYTES__L;
         internal const string ExpectedSidecarSha256 = "__EXPECTED_SIDECAR_SHA256__";
@@ -116,8 +116,8 @@ namespace QusaAddonElectronSetup
                         Console.Error.WriteLine("SELF_TEST=FAIL entry count mismatch: got=" + zip.Entries.Count + " expected=" + ExpectedEntryCount);
                         return 3;
                     }
-                    var sc = zip.GetEntry("addon/qusa-addon.exe");
-                    if (sc == null) throw new Exception("missing addon/qusa-addon.exe");
+                    var sc = zip.GetEntry("addon/orbit-addon.exe");
+                    if (sc == null) throw new Exception("missing addon/orbit-addon.exe");
                     if (sc.Length != ExpectedSidecarBytes)
                         throw new Exception("sidecar size mismatch");
                     if (zip.GetEntry("electron/qusaElectronBridge.js") == null)
@@ -472,6 +472,11 @@ namespace QusaAddonElectronSetup
 
         public static string AddonDir(string agyHome)
         {
+            return Path.Combine(agyHome, "rust-addons", "orbit");
+        }
+
+        public static string LegacyAddonDir(string agyHome)
+        {
             return Path.Combine(agyHome, "rust-addons", "qusa");
         }
 
@@ -527,7 +532,7 @@ namespace QusaAddonElectronSetup
         private static void StopElectronAndSidecar(string agyDir, Action<string> log)
         {
             string normDir = string.IsNullOrEmpty(agyDir) ? "" : Path.GetFullPath(agyDir).TrimEnd('\\') + "\\";
-            foreach (var name in new[] { "Antigravity", "qusa-addon" })
+            foreach (var name in new[] { "Antigravity", "orbit-addon", "qusa-addon" })
             {
                 try
                 {
@@ -679,9 +684,15 @@ namespace QusaAddonElectronSetup
             if (bridgeBytes == null || string.IsNullOrEmpty(preloadAppend))
                 throw new Exception("В архиве отсутствуют файлы Electron-моста");
 
-            string sidecarPath = Path.Combine(addonDir, "qusa-addon.exe");
+            string sidecarPath = Path.Combine(addonDir, "orbit-addon.exe");
             if (!string.Equals(ComputeSha256(sidecarPath), Program.ExpectedSidecarSha256, StringComparison.OrdinalIgnoreCase))
-                throw new Exception("Ошибка проверки SHA-256 файла qusa-addon.exe");
+                throw new Exception("Ошибка проверки SHA-256 файла orbit-addon.exe");
+
+            string legacyDir = LegacyAddonDir(agyHome);
+            if (Directory.Exists(legacyDir))
+            {
+                try { Directory.Delete(legacyDir, true); } catch { }
+            }
 
             report(75);
             // Backup untouched original app.asar once
@@ -704,12 +715,12 @@ namespace QusaAddonElectronSetup
 
             string patchSource = File.Exists(bakPath) ? bakPath : asarPath;
             report(85);
-            log("Патчу resources\\app.asar (подключаю Qusa Rust Sidecar + RU/EN UI)...");
+            log("Патчу resources\\app.asar (подключаю Orbit Rust Sidecar + RU/EN UI)...");
             AsarPatcher.PatchAsar(patchSource, asarPath, bridgeBytes, preloadAppend);
 
             report(100);
             log("Установлено файлов сайдкара: " + addonCount + ", тем/обоев: " + themeCount + ".");
-            log("Готово! Запускай обычный Antigravity — Qusa Custom UI & Music активен.");
+            log("Готово! Запускай обычный Antigravity — Orbit Addon & Music активен.");
         }
 
         public static void Uninstall(string agyDir, string agyHome, bool purgeData, Action<string> log)
@@ -777,7 +788,7 @@ namespace QusaAddonElectronSetup
 
             Controls.Add(new Label
             {
-                Text = "Qusa Custom UI & Music — Electron v" + Program.AddonVersion,
+                Text = "Orbit Addon & Music — Electron v" + Program.AddonVersion,
                 Font = new Font("Segoe UI Semibold", 13.5f),
                 ForeColor = Color.White,
                 AutoSize = true,
@@ -843,7 +854,7 @@ namespace QusaAddonElectronSetup
 
             _chkPurge = new CheckBox
             {
-                Text = "При удалении также удалить папку сайдкара rust-addons\\qusa",
+                Text = "При удалении также удалить папку сайдкара rust-addons\\orbit",
                 Checked = false,
                 AutoSize = true,
                 Location = new Point(24, 160),
@@ -903,7 +914,7 @@ namespace QusaAddonElectronSetup
             Controls.Add(_uninstallBtn);
 
             RefreshStatus();
-            AppendLog("Готов к установке Qusa Custom UI & Music на обычный Electron Antigravity.");
+            AppendLog("Готов к установке Orbit Addon & Music на обычный Electron Antigravity (2.39.0+).");
         }
 
         private void AppendLog(string s)
@@ -940,7 +951,7 @@ namespace QusaAddonElectronSetup
             }
             else if (patched)
             {
-                _statusLabel.Text = "Статус: Qusa установлен на Electron (app.asar пропатчен, бэкап " + (hasBak ? "есть" : "нет") + ")";
+                _statusLabel.Text = "Статус: Orbit установлен на Electron (app.asar пропатчен, бэкап " + (hasBak ? "есть" : "нет") + ")";
                 _statusLabel.ForeColor = Color.FromArgb(74, 222, 128);
             }
             else
@@ -949,7 +960,7 @@ namespace QusaAddonElectronSetup
                 _statusLabel.ForeColor = Color.FromArgb(96, 165, 250);
             }
 
-            _installBtn.Text = patched ? "Обновить Qusa на Electron" : "Установить на Electron";
+            _installBtn.Text = patched ? "Обновить Orbit на Electron" : "Установить на Electron";
             _installBtn.Enabled = hasAsar;
             _uninstallBtn.Enabled = hasBak;
             _dirBox.Enabled = true;
@@ -967,7 +978,7 @@ namespace QusaAddonElectronSetup
             {
                 await Task.Run(() => ElectronCore.Install(dir, ElectronCore.DefaultAgyHome(), AppendLog, SetProgress));
                 MessageBox.Show(
-                    "Qusa Custom UI & Music установлен на обычный Electron Antigravity!\n\nЗапусти Antigravity — откроется с темами, RU/EN, Qusa Music и чистым Rust-сайдкаром.",
+                    "Orbit Addon установлен на обычный Electron Antigravity!\n\nЗапусти Antigravity — откроется с 38 темами, RU/EN, Orbit Music и чистым Rust-сайдкаром.",
                     Program.AddonName,
                     MessageBoxButtons.OK,
                     MessageBoxIcon.Information);
@@ -987,7 +998,7 @@ namespace QusaAddonElectronSetup
         private async Task OnUninstall()
         {
             var ask = MessageBox.Show(
-                "Удалить Qusa из обычного Electron Antigravity и восстановить оригинальный app.asar?",
+                "Удалить Orbit из обычного Electron Antigravity и восстановить оригинальный app.asar?",
                 Program.AddonName,
                 MessageBoxButtons.YesNo,
                 MessageBoxIcon.Question);

@@ -10,13 +10,13 @@ using System.Text;
 using System.Threading.Tasks;
 using System.Windows.Forms;
 
-namespace QusaAddonRustSetup
+namespace OrbitAddonRustSetup
 {
     internal static class Program
     {
-        internal const string AddonName = "Qusa Custom UI & Music (Rust Addon)";
-        internal const string AddonVersion = "2.39.0";
-        internal static readonly byte[] FooterMagic = Encoding.ASCII.GetBytes("QUSAADDON001"); // 12 bytes
+        internal const string AddonName = "Orbit Addon (Rust)";
+        internal const string AddonVersion = "2.40.0";
+        internal static readonly byte[] FooterMagic = Encoding.ASCII.GetBytes("ORBITADDON01"); // 12 bytes
 
         internal const long ExpectedSidecarBytes = __EXPECTED_SIDECAR_BYTES__L;
         internal const string ExpectedSidecarSha256 = "__EXPECTED_SIDECAR_SHA256__";
@@ -112,8 +112,8 @@ namespace QusaAddonRustSetup
                         Console.Error.WriteLine("SELF_TEST=FAIL entry count mismatch: got=" + zip.Entries.Count + " expected=" + ExpectedEntryCount);
                         return 3;
                     }
-                    var sc = zip.GetEntry("addon/qusa-addon.exe");
-                    if (sc == null) throw new Exception("missing addon/qusa-addon.exe");
+                    var sc = zip.GetEntry("addon/orbit-addon.exe");
+                    if (sc == null) throw new Exception("missing addon/orbit-addon.exe");
                     if (sc.Length != ExpectedSidecarBytes)
                         throw new Exception("sidecar size mismatch: got=" + sc.Length + " expected=" + ExpectedSidecarBytes);
                     string sha;
@@ -196,6 +196,11 @@ namespace QusaAddonRustSetup
 
         public static string AddonDir(string agyHome)
         {
+            return Path.Combine(agyHome, "rust-addons", "orbit");
+        }
+
+        public static string LegacyAddonDir(string agyHome)
+        {
             return Path.Combine(agyHome, "rust-addons", "qusa");
         }
 
@@ -207,7 +212,7 @@ namespace QusaAddonRustSetup
         public static bool IsInstalled(string agyHome)
         {
             string d = AddonDir(agyHome);
-            return File.Exists(Path.Combine(d, "addon.json")) && File.Exists(Path.Combine(d, "qusa-addon.exe"));
+            return File.Exists(Path.Combine(d, "addon.json")) && File.Exists(Path.Combine(d, "orbit-addon.exe"));
         }
 
         public static string FindAntigravityRustExe()
@@ -243,20 +248,23 @@ namespace QusaAddonRustSetup
 
         private static void StopSidecar(Action<string> log)
         {
-            try
+            foreach (var name in new[] { "orbit-addon", "qusa-addon" })
             {
-                foreach (var p in Process.GetProcessesByName("qusa-addon"))
+                try
                 {
-                    try
+                    foreach (var p in Process.GetProcessesByName(name))
                     {
-                        log("Останавливаю qusa-addon.exe (PID " + p.Id + ")...");
-                        p.Kill();
-                        p.WaitForExit(3000);
+                        try
+                        {
+                            log("Останавливаю " + name + ".exe (PID " + p.Id + ")...");
+                            p.Kill();
+                            p.WaitForExit(3000);
+                        }
+                        catch { }
                     }
-                    catch { }
                 }
+                catch { }
             }
-            catch { }
         }
 
         private static string ComputeSha256(string filePath)
@@ -279,7 +287,17 @@ namespace QusaAddonRustSetup
             StopSidecar(log);
 
             string addonDir = AddonDir(agyHome);
+            string legacyDir = LegacyAddonDir(agyHome);
             string themesDir = ThemesDir(agyHome);
+            if (Directory.Exists(legacyDir))
+            {
+                try
+                {
+                    DeleteDirectoryWithRetry(legacyDir);
+                    log("Удалена устаревшая папка предыдущей версии: " + legacyDir);
+                }
+                catch { }
+            }
             Directory.CreateDirectory(addonDir);
             Directory.CreateDirectory(themesDir);
 
@@ -326,13 +344,13 @@ namespace QusaAddonRustSetup
                 }
             }
 
-            string sidecarPath = Path.Combine(addonDir, "qusa-addon.exe");
+            string sidecarPath = Path.Combine(addonDir, "orbit-addon.exe");
             if (!string.Equals(ComputeSha256(sidecarPath), Program.ExpectedSidecarSha256, StringComparison.OrdinalIgnoreCase))
-                throw new Exception("Ошибка проверки SHA-256 файла qusa-addon.exe");
+                throw new Exception("Ошибка проверки SHA-256 файла orbit-addon.exe");
 
             report(100);
             log("Установлено файлов аддона: " + addonCount + ", тем/обоев: " + themeCount);
-            log("Готово! Перезапусти Antigravity Rust, чтобы применить Qusa Custom UI.");
+            log("Готово! Перезапусти Antigravity Rust, чтобы применить Orbit Addon.");
         }
 
         private static void DeleteFileWithRetry(string path)
@@ -417,7 +435,7 @@ namespace QusaAddonRustSetup
 
             Controls.Add(new Label
             {
-                Text = "Qusa Custom UI + Music + Spotify (Rust Addon)",
+                Text = "Orbit Addon — UI, Темы, Музыка и Питомцы (Rust)",
                 Font = new Font("Segoe UI Semibold", 14f),
                 ForeColor = Color.White,
                 AutoSize = true,
@@ -450,7 +468,7 @@ namespace QusaAddonRustSetup
 
             Controls.Add(new Label
             {
-                Text = "Включено: 28 тем/обоев, Dynamic Island + SMTC, 5 пиксельных питомцев, Qusa Music + Spotify, переводчик, мультиаккаунты",
+                Text = "Включено: 38 тем/обоев, Dynamic Island + системный мини-плеер, питомцы (включая Codex), Orbit Music + Spotify, мультиаккаунты",
                 ForeColor = Color.FromArgb(190, 200, 215),
                 Location = new Point(23, 128),
                 Size = new Size(514, 34)
@@ -562,7 +580,7 @@ namespace QusaAddonRustSetup
             {
                 await Task.Run(() => AddonCore.Install(AddonCore.DefaultAgyHome(), AppendLog, SetProgress));
                 MessageBox.Show(
-                    "Аддон Qusa Custom UI установлен!\n\nПерезапусти Antigravity Rust, чтобы включить все функции.",
+                    "Аддон Orbit установлен!\n\nПерезапусти Antigravity Rust, чтобы включить все функции.",
                     Program.AddonName,
                     MessageBoxButtons.OK,
                     MessageBoxIcon.Information);
@@ -583,8 +601,8 @@ namespace QusaAddonRustSetup
         {
             bool purge = _chkPurgeData.Checked;
             var ask = MessageBox.Show(
-                "Полностью удалить аддон Qusa из Antigravity Rust?\n\nСам Antigravity Rust и все твои чаты останутся нетронутыми.",
-                "Удаление аддона Qusa",
+                "Полностью удалить аддон Orbit из Antigravity Rust?\n\nСам Antigravity Rust и все твои чаты останутся нетронутыми.",
+                "Удаление Orbit Addon",
                 MessageBoxButtons.YesNo,
                 MessageBoxIcon.Question);
             if (ask != DialogResult.Yes) return;
@@ -598,7 +616,7 @@ namespace QusaAddonRustSetup
                 await Task.Run(() => AddonCore.Uninstall(AddonCore.DefaultAgyHome(), purge, AppendLog));
                 SetProgress(100);
                 MessageBox.Show(
-                    "Аддон Qusa удалён!\n\nПосле перезапуска откроется чистый Antigravity Rust.",
+                    "Аддон Orbit удалён!\n\nПосле перезапуска откроется чистый Antigravity Rust.",
                     Program.AddonName,
                     MessageBoxButtons.OK,
                     MessageBoxIcon.Information);

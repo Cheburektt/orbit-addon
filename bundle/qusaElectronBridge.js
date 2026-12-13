@@ -111,6 +111,8 @@ function openElectronMiniWindow(opts) {
 }
 
 function getAddonDir() {
+  const orbitDir = path.join(os.homedir(), '.gemini', 'antigravity', 'rust-addons', 'orbit');
+  if (fs.existsSync(orbitDir)) return orbitDir;
   return path.join(os.homedir(), '.gemini', 'antigravity', 'rust-addons', 'qusa');
 }
 
@@ -130,7 +132,8 @@ function readWindowHwnd(win) {
 function ensureSidecar(hwndHint) {
   if (sidecarReadyPromise) return sidecarReadyPromise;
   const addonDir = getAddonDir();
-  const binPath = path.join(addonDir, 'qusa-addon.exe');
+  const orbitBin = path.join(addonDir, 'orbit-addon.exe');
+  const binPath = fs.existsSync(orbitBin) ? orbitBin : path.join(addonDir, 'qusa-addon.exe');
   if (!fs.existsSync(binPath)) {
     return Promise.resolve(null);
   }
@@ -336,7 +339,7 @@ function registerHandlers() {
       return { ok: true };
     }
     const sc = await ensureSidecar(primaryHwnd);
-    if (!sc) return { ok: false, error: 'Qusa sidecar is not running' };
+    if (!sc) return { ok: false, error: 'Orbit sidecar is not running' };
     try {
       const payload = Buffer.from(
         JSON.stringify({ channel: String(channel || ''), args: Array.isArray(args) ? args : [] }),

@@ -1,8 +1,8 @@
 [package]
-name = "qusa-addon"
-version = "2.39.0"
+name = "orbit-addon"
+version = "2.40.0"
 edition = "2021"
-description = "Standalone native Rust sidecar for Qusa Custom UI + Qusa Music + Spotify addon"
+description = "Standalone native Rust sidecar for Orbit Addon (Custom UI + Orbit Music + Spotify)"
 
 [dependencies]
 tokio = { version = "1", features = ["rt-multi-thread", "macros", "process", "io-util", "net", "time", "sync", "fs"] }

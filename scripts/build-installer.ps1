@@ -18,7 +18,7 @@ New-Item -ItemType Directory -Force -Path $OutDir | Out-Null
 if (-not $SkipCargoBuild) {
     Push-Location $repoRoot
     try {
-        Write-Host "[1/4] Building qusa-addon (release)..."
+        Write-Host "[1/4] Building orbit-addon (release)..."
         cargo build --release
         if ($LASTEXITCODE -ne 0) { throw "cargo build failed with $LASTEXITCODE" }
     } finally {
@@ -26,7 +26,7 @@ if (-not $SkipCargoBuild) {
     }
 }
 
-$sidecarExe = Join-Path $repoRoot "target\release\qusa-addon.exe"
+$sidecarExe = Join-Path $repoRoot "target\release\orbit-addon.exe"
 $bundleDir = Join-Path $repoRoot "bundle"
 if (-not (Test-Path $sidecarExe)) { throw "Missing $sidecarExe" }
 foreach ($req in @("addon.json", "bridge.js", "qusaCustomUI.js", "qusaMusicApp.js")) {
@@ -42,7 +42,7 @@ if (Test-Path $zipPath) { Remove-Item $zipPath -Force }
 Write-Host "[2/4] Packing addon SFX payload..."
 $zip = [System.IO.Compression.ZipFile]::Open($zipPath, [System.IO.Compression.ZipArchiveMode]::Create)
 try {
-    [System.IO.Compression.ZipFileExtensions]::CreateEntryFromFile($zip, $sidecarExe, "addon/qusa-addon.exe", [System.IO.Compression.CompressionLevel]::Optimal) | Out-Null
+    [System.IO.Compression.ZipFileExtensions]::CreateEntryFromFile($zip, $sidecarExe, "addon/orbit-addon.exe", [System.IO.Compression.CompressionLevel]::Optimal) | Out-Null
     foreach ($name in @("addon.json", "bridge.js", "qusaCustomUI.js", "qusaMusicApp.js")) {
         [System.IO.Compression.ZipFileExtensions]::CreateEntryFromFile($zip, (Join-Path $bundleDir $name), "addon/$name", [System.IO.Compression.CompressionLevel]::Optimal) | Out-Null
     }
@@ -84,11 +84,11 @@ $cscArgs += $genPath
 & $csc @cscArgs
 if ($LASTEXITCODE -ne 0) { throw "csc failed with $LASTEXITCODE" }
 
-$outExe = Join-Path $OutDir "Qusa_Addon_Rust_Setup.exe"
+$outExe = Join-Path $OutDir "Orbit_Addon_Rust_Setup.exe"
 $stubBytes = [System.IO.File]::ReadAllBytes($stubExe)
 $zipLen = (Get-Item $zipPath).Length
 $offset = [int64]$stubBytes.Length
-$magic = [System.Text.Encoding]::ASCII.GetBytes("QUSAADDON001")
+$magic = [System.Text.Encoding]::ASCII.GetBytes("ORBITADDON01")
 
 $fsOut = [System.IO.File]::Create($outExe)
 try {
