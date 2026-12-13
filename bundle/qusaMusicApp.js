@@ -152,9 +152,9 @@ function injectMusicStyles() {
     }
     #qusa-music-app.open { opacity: 1; pointer-events: auto; transform: scale(1); }
 
-    /* 1:1 Antigravity native transparent Windows 11 window controls + hide on F11 */
+    /* 1:1 Antigravity native transparent Windows 11 window controls — anchored inside #qusa-music-app so they NEVER rise up into the top Dynamic Island strip! */
     #qusa-music-app .qma-win-controls {
-      position: fixed; top: 0; right: 0; height: 30px; z-index: 40;
+      position: absolute; top: 0; right: 0; height: 30px; z-index: 40;
       display: flex; align-items: stretch;
       background: transparent !important;
       -webkit-app-region: no-drag;
@@ -1173,7 +1173,33 @@ function rankMixTracks(tracks, lib, vibe = 'MY_MIX') {
   const seedIds = new Set((lib.tasteTrackSeeds || []).map((t) => t.id));
   const weights = { MORE: 2.5, MEDIUM: 1.0, LESS: 0.35, NONE: 0.0 };
 
-  let pool = (tracks || []).filter((t) => t && !disliked.has(t.id));
+  // Compute positive artist affinity from favorites, seeds & listen history, and detect disliked-only artists
+  const posArtistBoost = new Map();
+  const addPosArt = (t, w) => {
+    if (!t?.id || disliked.has(t.id)) return;
+    for (const a of splitArtists(t.artist)) {
+      const k = normKey(a);
+      if (k) posArtistBoost.set(k, (posArtistBoost.get(k) || 0) + w);
+    }
+  };
+  for (const t of (lib.tasteTrackSeeds || [])) addPosArt(t, 4);
+  for (const t of (lib.favorites || [])) addPosArt(t, 3);
+  for (const h of Object.values(lib.listenHistory || {})) addPosArt(h, 1 + Math.min(4, Number(h.playCount) || 1));
+
+  const dislikedOnlyArtists = new Set();
+  for (const t of Object.values(lib.notInterestedTracks || {})) {
+    for (const a of splitArtists(t?.artist)) {
+      const k = normKey(a);
+      if (k && !posArtistBoost.has(k)) dislikedOnlyArtists.add(k);
+    }
+  }
+
+  let pool = (tracks || []).filter((t) => {
+    if (!t || disliked.has(t.id)) return false;
+    const arts = splitArtists(t.artist).map(normKey).filter(Boolean);
+    if (arts.length > 0 && arts.every((k) => dislikedOnlyArtists.has(k) || lib.tasteArtistPrefs?.[k] === 'NONE')) return false;
+    return true;
+  });
   if (vibe === 'DRIVE') {
     const f = pool.filter((t) => /phonk|remix|bass|club|drive|hard|drill|trap|rock|metal|dance/i.test(`${t.title} ${t.artist}`));
     if (f.length >= 3) pool = f;
@@ -1181,17 +1207,19 @@ function rankMixTracks(tracks, lib, vibe = 'MY_MIX') {
     const f = pool.filter((t) => /chill|slow|sleep|night|dream|lofi|acoustic|piano|ноч|сон|тих/i.test(`${t.title} ${t.artist}`));
     if (f.length >= 3) pool = f;
   } else if (vibe === 'HITS') {
-    pool = [...pool].reverse();
+    pool = [...pool];
   }
 
   return pool
     .map((t, i) => {
       let mult = 1.0;
-      if (seedIds.has(t.id)) mult *= 2.0;
-      else if (favIds.has(t.id)) mult *= 1.35;
+      if (seedIds.has(t.id)) mult *= 1.85;
+      else if (favIds.has(t.id)) mult *= 1.3;
       for (const a of splitArtists(t.artist)) {
-        const p = lib.tasteArtistPrefs?.[normKey(a)];
+        const k = normKey(a);
+        const p = lib.tasteArtistPrefs?.[k];
         if (p && weights[p] !== undefined) mult = weights[p] === 0 ? 0 : mult * weights[p];
+        else if (posArtistBoost.has(k)) mult *= 1.18;
       }
       return { t, mult, score: mult * (100 - i * 0.5) };
     })
@@ -1232,7 +1260,7 @@ const M = {
     bypassMode: 'NONE', proxyType: 'SOCKS5', proxyAddress: '', yandexToken: '', spotifyToken: '', spotifyConnected: false, spotifyUserName: '', spotifyUserAvatar: '', soundCloudToken: '',
     localTracks: [],
   },
-  home: { loaded: false, loading: false, chartTracks: [], forYouTracks: [], discoveryTracks: [], driveTracks: [], chillTracks: [], newReleases: [], favArtistReleases: [], recommendedAlbums: [], recommendedArtists: [] },
+  home: { loaded: false, loading: false, stale: false, personalized: false, tasteSeedNames: [], chartTracks: [], forYouTracks: [], discoveryTracks: [], driveTracks: [], chillTracks: [], newReleases: [], favArtistReleases: [], recommendedAlbums: [], recommendedArtists: [] },
   search: { query: '', loading: false, gen: 0, timer: null, tracks: [], artists: [], albums: [], bestResult: null, spotifyNotice: null },
   spotifyAuthBusy: false,
   tasteSimilar: { loading: false, tracks: [], seedSig: '' },
@@ -1273,6 +1301,7 @@ const M = {
 
 let saveTimer = null;
 function scheduleSave() {
+  M.home.stale = true;
   if (saveTimer) clearTimeout(saveTimer);
   saveTimer = setTimeout(() => { try { window.qusaBridge?.musicAppSaveLib?.(M.lib); } catch {} }, 240);
 }
@@ -2323,6 +2352,9 @@ window.__qusaInternalMusic = {
       duration: Number(M.duration || M.currentTrack.durationSec) || 0,
       playbackRate: (M.audio && Number.isFinite(M.audio.playbackRate)) ? M.audio.playbackRate : (Number(M.lib.speed) || 1),
       thumb: M.currentTrack.coverUrl || '',
+      artistAvatar: M.currentTrack.artistAvatar
+        || (Array.isArray(M.currentTrack.artists) && M.currentTrack.artists[0] && M.currentTrack.artists[0].avatarUrl)
+        || '',
       liked: isFav(M.currentTrack.id),
       shuffle: Boolean(M.lib.shuffle),
       repeatMode: M.lib.repeatMode || 'ALL',
@@ -2811,22 +2843,24 @@ function renderSubView(host, sv) {
 
 // --- 1. HOME SCREEN (Matches Screenshot 1 + Top-100 Yandex Music with Animated Expand!) ---
 function renderHome(host) {
-  if (!M.home.loaded && !M.home.loading) {
+  if ((!M.home.loaded || M.home.stale) && !M.home.loading) {
     M.home.loading = true;
+    M.home.stale = false;
     window.qusaBridge.musicAppHome().then((res) => {
       M.home.loading = false;
       if (res?.ok) {
         M.home.chartTracks = res.chartTracks || [];
-        M.home.forYouTracks = res.forYouTracks || [];
+        M.home.forYouTracks = res.forYouTracks || res.recommended || [];
         M.home.discoveryTracks = res.discoveryTracks || [];
         M.home.driveTracks = res.driveTracks || [];
         M.home.chillTracks = res.chillTracks || [];
         M.home.personalized = Boolean(res.personalized);
+        M.home.tasteSeedNames = Array.isArray(res.tasteSeedNames) ? res.tasteSeedNames : [];
         M.home.newReleases = res.newReleases || [];
         M.home.favArtistReleases = res.favArtistReleases || [];
         M.home.recommendedAlbums = res.recommendedAlbums || [];
         M.home.recommendedArtists = res.recommendedArtists || [];
-        if (M.home.chartTracks.length > 0 || M.home.newReleases.length > 0) M.home.loaded = true;
+        if (M.home.chartTracks.length > 0 || M.home.forYouTracks.length > 0 || M.home.newReleases.length > 0) M.home.loaded = true;
       }
       if (M.open && M.tab === 'HOME' && !M.subView) renderMain();
     }).catch(() => { M.home.loading = false; });
@@ -2839,14 +2873,21 @@ function renderHome(host) {
       : (M.vibe === 'HITS'
         ? M.home.chartTracks
         : (M.vibe === 'NEW'
-          ? (M.home.discoveryTracks?.length ? M.home.discoveryTracks : M.home.chartTracks)
+          ? (M.home.discoveryTracks?.length ? M.home.discoveryTracks : M.home.forYouTracks)
           : (M.home.forYouTracks.length ? M.home.forYouTracks : M.home.chartTracks))));
   const mixTracks = rankMixTracks(vibePool, M.lib, M.vibe);
   const recentTracks = (M.lib.recentlyPlayed || []).filter((x) => x?.track).map((x) => x.track);
   const top5 = M.home.chartTracks.slice(0, 5);
   const topRest = M.home.chartTracks.slice(5, 100);
   const mixTitle = getTimeMixTitle();
-  const mixSub = M.home.loading ? 'Собираем персональный микс…' : `Персональный поток · ${mixTracks.length} треков по твоему вкусу`;
+  const seedHint = (M.home.tasteSeedNames || []).slice(0, 3).join(', ');
+  const mixSub = M.home.loading && !mixTracks.length
+    ? 'Собираем персональный микс…'
+    : (M.home.personalized && seedHint
+      ? `По твоему вкусу (${seedHint}) · ${mixTracks.length} треков`
+      : (M.home.personalized
+        ? `Персональный поток · ${mixTracks.length} треков по твоему вкусу`
+        : `Послушай или лайкни пару треков — микс подстроится под твой вкус · ${mixTracks.length} треков`));
 
   host.innerHTML = `
     <div class="qma-pills">
@@ -2859,6 +2900,7 @@ function renderHome(host) {
         <p>${esc(mixSub)}</p>
       </div>
       <div class="qma-mix-btns">
+        <button type="button" class="qma-mix-list-btn" id="qma-mix-refresh-btn" title="Обновить микс по вкусу">↻</button>
         <button type="button" class="qma-mix-list-btn" id="qma-mix-album-btn" title="Открыть список микса">${IC.lines3}</button>
         <button type="button" class="qma-mix-play-btn" id="qma-mix-play-btn">${IC.play} Играть</button>
       </div>
@@ -2919,6 +2961,7 @@ function renderHome(host) {
   `;
 
   host.querySelectorAll('[data-vibe]').forEach((b) => b.addEventListener('click', () => { M.vibe = b.getAttribute('data-vibe'); renderMain(); }));
+  host.querySelector('#qma-mix-refresh-btn')?.addEventListener('click', () => { M.home.loaded = false; M.home.stale = true; renderMain(); showToast('Обновляю микс по твоему вкусу…'); });
   host.querySelector('#qma-mix-play-btn')?.addEventListener('click', () => { if (mixTracks.length) playQueue(mixTracks, 0); });
   host.querySelector('#qma-mix-album-btn')?.addEventListener('click', () => openMixAsAlbum(mixTitle, mixTracks, mixSub));
   host.querySelectorAll('[data-alb]').forEach((el) => el.addEventListener('click', () => openAlbum(el.getAttribute('data-alb'), el.getAttribute('data-at'))));
@@ -4010,7 +4053,18 @@ function renderSettings(host) {
     scheduleSave();
   });
   host.querySelector('#qma-voc')?.addEventListener('change', (e) => { M.lib.vizOnCover = Boolean(e.target.checked); scheduleSave(); });
-  host.querySelector('#qma-save-ym')?.addEventListener('click', () => { M.lib.yandexToken = (host.querySelector('#qma-ym-tok')?.value || '').trim(); M.home.loaded = false; scheduleSave(); showToast('Токен сохранён'); });
+  host.querySelector('#qma-save-ym')?.addEventListener('click', () => {
+    let rawTok = (host.querySelector('#qma-ym-tok')?.value || '').trim();
+    const atIdx = rawTok.indexOf('access_token=');
+    if (atIdx >= 0) rawTok = rawTok.slice(atIdx + 'access_token='.length);
+    rawTok = rawTok.replace(/^(?:OAuth|Bearer)\s+/i, '').split(/[&#?\s]/)[0].trim();
+    const inp = host.querySelector('#qma-ym-tok');
+    if (inp) inp.value = rawTok;
+    M.lib.yandexToken = rawTok;
+    M.home.loaded = false;
+    scheduleSave();
+    showToast('Токен очищен и сохранён');
+  });
   host.querySelector('#qma-sp-login')?.addEventListener('click', () => triggerSpotifyLogin(false));
   host.querySelector('#qma-sp-logout')?.addEventListener('click', async () => {
     try { await window.qusaBridge.musicAppSpotifyLogout(); } catch {}
@@ -4526,7 +4580,9 @@ async function openMusicApp() {
   mountShell();
   await initOnce();
   M.open = true;
+  document.body.setAttribute('data-qusa-music-app-open', '1');
   document.getElementById('qusa-music-app')?.classList.add('open');
+  try { window.__qusaSyncIslandFromInternal && window.__qusaSyncIslandFromInternal(); } catch {}
   syncRail();
   renderMain();
   startRealVizLoop();
@@ -4534,7 +4590,9 @@ async function openMusicApp() {
 
 function closeMusicApp() {
   M.open = false;
+  document.body.removeAttribute('data-qusa-music-app-open');
   document.getElementById('qusa-music-app')?.classList.remove('open');
+  try { window.__qusaSyncIslandFromInternal && window.__qusaSyncIslandFromInternal(); } catch {}
   closeCtx();
   closeArtistsPopover();
   if (M.vizRaf) { cancelAnimationFrame(M.vizRaf); M.vizRaf = 0; }

@@ -107,7 +107,8 @@ pub fn mime_from_ext(ext: &str) -> &'static str {
         ".opus" => "audio/opus",
         ".wav" => "audio/wav",
         ".flac" => "audio/flac",
-        ".m4a" | ".aac" => "audio/mp4",
+        ".m4a" => "audio/mp4",
+        ".aac" => "audio/aac",
         _ => "application/octet-stream",
     }
 }

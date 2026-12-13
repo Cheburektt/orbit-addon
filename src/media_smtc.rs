@@ -241,41 +241,75 @@ impl MediaBridge {
         } else {
             format!("{artist} {title}")
         };
+        let norm = |s: &str| -> String {
+            s.to_lowercase()
+                .replace('ё', "е")
+                .chars()
+                .map(|c| if c.is_alphanumeric() { c } else { ' ' })
+                .collect::<String>()
+                .split_whitespace()
+                .collect::<Vec<_>>()
+                .join(" ")
+        };
+        let want_t = norm(&title);
+        let want_a = norm(artist.split(',').next().unwrap_or(&artist));
+        let matches_track = |cand_t: &str, cand_a: &str| -> bool {
+            let ct = norm(cand_t);
+            let ca = norm(cand_a);
+            if want_t.is_empty() || ct.is_empty() {
+                return false;
+            }
+            let title_ok = ct == want_t || (want_t.chars().count() >= 4 && ct.contains(&want_t));
+            if !title_ok {
+                return false;
+            }
+            if !want_a.is_empty() && !ca.is_empty() {
+                return ca == want_a || ca.contains(&want_a) || want_a.contains(&ca);
+            }
+            true
+        };
         let mut cover_url: Option<String> = None;
 
-        // Try iTunes Search API (fast 600x600 covers)
+        // Try iTunes Search API (fast 600x600 covers — STRICT title+artist match ONLY!)
         let itunes = format!(
-            "https://itunes.apple.com/search?term={}&entity=song&limit=3",
+            "https://itunes.apple.com/search?term={}&entity=song&limit=6",
             encode_q(&q)
         );
         if let Ok(r) = client.get(&itunes).send().await {
             if let Ok(v) = r.json::<Value>().await {
-                if let Some(art) = v
-                    .get("results")
-                    .and_then(|x| x.as_array())
-                    .and_then(|a| a.first())
-                    .and_then(|x| x.get("artworkUrl100"))
-                    .and_then(|s| s.as_str())
-                {
-                    cover_url = Some(art.replace("100x100bb", "600x600bb"));
+                if let Some(arr) = v.get("results").and_then(|x| x.as_array()) {
+                    if let Some(item) = arr.iter().find(|x| {
+                        let ct = x.get("trackName").and_then(|s| s.as_str()).unwrap_or("");
+                        let ca = x.get("artistName").and_then(|s| s.as_str()).unwrap_or("");
+                        matches_track(ct, ca)
+                    }) {
+                        if let Some(art) = item.get("artworkUrl100").and_then(|s| s.as_str()) {
+                            cover_url = Some(art.replace("100x100bb", "600x600bb"));
+                        }
+                    }
                 }
             }
         }
 
-        // Fallback Deezer
+        // Fallback Deezer (STRICT title+artist match ONLY!)
         if cover_url.is_none() {
-            let dz = format!("https://api.deezer.com/search?q={}&limit=3", encode_q(&q));
+            let dz = format!("https://api.deezer.com/search?q={}&limit=6", encode_q(&q));
             if let Ok(r) = client.get(&dz).send().await {
                 if let Ok(v) = r.json::<Value>().await {
-                    if let Some(art) = v
-                        .get("data")
-                        .and_then(|x| x.as_array())
-                        .and_then(|a| a.first())
-                        .and_then(|x| x.get("album"))
-                        .and_then(|a| a.get("cover_big").or_else(|| a.get("cover_medium")))
-                        .and_then(|s| s.as_str())
-                    {
-                        cover_url = Some(art.to_string());
+                    if let Some(arr) = v.get("data").and_then(|x| x.as_array()) {
+                        if let Some(item) = arr.iter().find(|x| {
+                            let ct = x.get("title").and_then(|s| s.as_str()).unwrap_or("");
+                            let ca = x.pointer("/artist/name").and_then(|s| s.as_str()).unwrap_or("");
+                            matches_track(ct, ca)
+                        }) {
+                            if let Some(art) = item
+                                .get("album")
+                                .and_then(|a| a.get("cover_big").or_else(|| a.get("cover_medium")))
+                                .and_then(|s| s.as_str())
+                            {
+                                cover_url = Some(art.to_string());
+                            }
+                        }
                     }
                 }
             }

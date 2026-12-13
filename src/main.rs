@@ -11,16 +11,19 @@ use crate::config_pickers::{
 };
 use crate::media_smtc::MediaBridge;
 use crate::music::MusicEngine;
+use futures_util::StreamExt as _;
 use serde_json::{json, Value};
 use std::io::Write as _;
 use std::path::{Path, PathBuf};
 use std::sync::Arc;
+use std::time::Duration;
 use tokio::io::{AsyncReadExt, AsyncSeekExt, AsyncWriteExt};
 use tokio::net::{TcpListener, TcpStream};
 use tokio::sync::broadcast;
 
 #[derive(Clone)]
 struct AppState {
+    port: u16,
     token: String,
     media: MediaBridge,
     music: MusicEngine,
@@ -99,12 +102,14 @@ async fn main() {
     };
     let actual_port = listener.local_addr().map(|a| a.port()).unwrap_or(0);
     music.set_port(actual_port).await;
+    music.prewarm_sc_probe();
 
     // Report bound port immediately to parent Antigravity Rust host
     println!("SIDECAR_PORT={actual_port}");
     let _ = std::io::stdout().flush();
 
     let state = Arc::new(AppState {
+        port: actual_port,
         token,
         media,
         music,
@@ -288,6 +293,94 @@ async fn serve_file_with_range(
     stream.flush().await
 }
 
+async fn serve_audio_endpoint(
+    stream: &mut TcpStream,
+    state: &AppState,
+    id: &str,
+    range_hdr: Option<&str>,
+) -> std::io::Result<()> {
+    // 1) Local or already-cached file -> instant disk Range serve (<2ms)
+    if let Some(fp) = state.music.find_local_or_cached_file(id) {
+        let ext = fp
+            .extension()
+            .and_then(|s| s.to_str())
+            .map(|s| format!(".{s}"))
+            .unwrap_or_else(|| ".mp3".into());
+        return serve_file_with_range(stream, &fp, mime_from_ext(&ext), range_hdr).await;
+    }
+
+    // 2) Direct HTTP stream (Yandex / SC progressive / YouTube) -> live Range stream-through
+    //    so <audio> begins playing on the first 32 KB (~250ms) instead of waiting 6s for full MP3!
+    if let Some(resolved) = state.music.get_resolved_direct(id).await {
+        let client = state.music.http_client();
+        let mut req = client.get(&resolved.url).timeout(Duration::from_secs(45));
+        if resolved.url.contains("sunproxy.net") || resolved.url.contains("skysound7.com") {
+            req = req.header("Referer", "https://skysound7.com/");
+        }
+        if let Some(rh) = range_hdr {
+            req = req.header("Range", rh);
+        }
+        if let Ok(resp) = req.send().await {
+            let st = resp.status();
+            if st.is_success() || st.as_u16() == 206 {
+                let code = st.as_u16();
+                let reason = st.canonical_reason().unwrap_or("OK");
+                let ct = resp
+                    .headers()
+                    .get(reqwest::header::CONTENT_TYPE)
+                    .and_then(|v| v.to_str().ok())
+                    .map(|s| s.split(';').next().unwrap_or(s).trim())
+                    .filter(|s| s.starts_with("audio/"))
+                    .unwrap_or(&resolved.content_type)
+                    .to_string();
+                let mut head = format!(
+                    "HTTP/1.1 {code} {reason}\r\nContent-Type: {ct}\r\nAccept-Ranges: bytes\r\nAccess-Control-Allow-Origin: *\r\nCache-Control: private, max-age=3600\r\n"
+                );
+                if let Some(cl) = resp
+                    .headers()
+                    .get(reqwest::header::CONTENT_LENGTH)
+                    .and_then(|v| v.to_str().ok())
+                {
+                    head.push_str(&format!("Content-Length: {cl}\r\n"));
+                }
+                if let Some(cr) = resp
+                    .headers()
+                    .get(reqwest::header::CONTENT_RANGE)
+                    .and_then(|v| v.to_str().ok())
+                {
+                    head.push_str(&format!("Content-Range: {cr}\r\n"));
+                }
+                head.push_str("Connection: close\r\n\r\n");
+                stream.write_all(head.as_bytes()).await?;
+                stream.flush().await?;
+
+                // Cache full track silently in background so replays & seeks hit local disk
+                state.music.spawn_background_cache(id.to_string());
+
+                let mut body_stream = resp.bytes_stream();
+                while let Some(chunk) = body_stream.next().await {
+                    match chunk {
+                        Ok(bytes) => {
+                            if stream.write_all(&bytes).await.is_err() {
+                                break;
+                            }
+                        }
+                        Err(_) => break,
+                    }
+                }
+                let _ = stream.flush().await;
+                return Ok(());
+            }
+        }
+    }
+
+    // 3) Fallback (HLS assembly or upstream fallback) -> download to cache and serve
+    if let Some((fp, mime)) = state.music.ensure_audio_file_for_playback(id).await {
+        return serve_file_with_range(stream, &fp, &mime, range_hdr).await;
+    }
+    write_simple_resp(stream, 404, "Not Found", "text/plain", b"Audio not found").await
+}
+
 async fn handle_client(mut stream: TcpStream, state: Arc<AppState>) -> std::io::Result<()> {
     let (method, raw_target, headers, body) = match read_http_request(&mut stream).await? {
         Some(r) => r,
@@ -305,10 +398,34 @@ async fn handle_client(mut stream: TcpStream, state: Arc<AppState>) -> std::io::
     // Direct audio streaming endpoint for <audio src="http://127.0.0.1:<port>/audio/<id>">
     if method == "GET" && path_only.starts_with("/audio/") {
         let id = urlencoding_decode(path_only.trim_start_matches("/audio/"));
-        if let Some((fp, mime)) = state.music.ensure_audio_file_for_playback(&id).await {
-            return serve_file_with_range(&mut stream, &fp, &mime, range_hdr).await;
+        return serve_audio_endpoint(&mut stream, &state, &id, range_hdr).await;
+    }
+
+    // Direct loopback theme/font/wallpaper asset endpoint for WebView2 (<img/video/css/@font-face>)
+    // Needed because WebView2 on Windows does not natively dispatch `agy-theme://` in HTTPS pages.
+    if method == "GET" && path_only.starts_with("/theme/") {
+        let rest = &path_only["/theme/".len()..];
+        let (host, subpath) = rest.split_once('/').unwrap_or((rest, ""));
+        if host == "audio" {
+            let id = urlencoding_decode(subpath);
+            return serve_audio_endpoint(&mut stream, &state, &id, range_hdr).await;
         }
-        return write_simple_resp(&mut stream, 404, "Not Found", "text/plain", b"Audio not found").await;
+        let decoded = urlencoding_decode(subpath);
+        let safe_name = Path::new(&decoded)
+            .file_name()
+            .and_then(|s| s.to_str())
+            .unwrap_or("");
+        if safe_name.is_empty() {
+            return write_simple_resp(&mut stream, 404, "Not Found", "text/plain", b"Not Found").await;
+        }
+        let base_dir: PathBuf = if host == "font" { fonts_dir() } else { themes_dir() };
+        let fp = base_dir.join(safe_name);
+        let ext = fp
+            .extension()
+            .and_then(|s| s.to_str())
+            .map(|s| format!(".{s}"))
+            .unwrap_or_default();
+        return serve_file_with_range(&mut stream, &fp, mime_from_ext(&ext), range_hdr).await;
     }
 
     // All remaining endpoints require Bearer token from Antigravity Rust host
@@ -317,7 +434,11 @@ async fn handle_client(mut stream: TcpStream, state: Arc<AppState>) -> std::io::
     }
 
     if method == "GET" && path_only == "/bootstrap" {
-        let js = read_initial_config_js();
+        let js = format!(
+            "{}\nwindow.__QUSA_THEME_BASE__ = \"http://127.0.0.1:{}/theme\";\n",
+            read_initial_config_js(),
+            state.port
+        );
         return write_simple_resp(&mut stream, 200, "OK", "application/javascript; charset=utf-8", js.as_bytes()).await;
     }
 
@@ -342,10 +463,7 @@ async fn handle_client(mut stream: TcpStream, state: Arc<AppState>) -> std::io::
         let (host, subpath) = rest.split_once('/').unwrap_or((rest, ""));
         if host == "audio" {
             let id = urlencoding_decode(subpath);
-            if let Some((fp, mime)) = state.music.ensure_audio_file_for_playback(&id).await {
-                return serve_file_with_range(&mut stream, &fp, &mime, range_hdr).await;
-            }
-            return write_simple_resp(&mut stream, 404, "Not Found", "text/plain", b"Not Found").await;
+            return serve_audio_endpoint(&mut stream, &state, &id, range_hdr).await;
         }
         let decoded = urlencoding_decode(subpath);
         let safe_name = Path::new(&decoded)
@@ -439,7 +557,7 @@ async fn dispatch_qusa_ipc(channel: &str, args: &[Value], state: &AppState) -> V
         "qusa:music-app-init" => state.music.init_payload().await,
         "qusa:music-app-save-lib" => json!({ "ok": state.music.save_library_patch(&a0) }),
         "qusa:music-app-home" => state.music.get_home_feed().await,
-        "qusa:music-app-search" => state.music.search_catalog(a0.as_str().unwrap_or("")).await,
+        "qusa:music-app-search" => state.music.search_catalog(&a0).await,
         "qusa:music-app-artist" => state.music.get_artist_detail(a0.as_str().unwrap_or("")).await,
         "qusa:music-app-album" => state.music.get_album_detail(a0.as_str().unwrap_or("")).await,
         "qusa:music-app-wave" => state.music.get_track_wave(&a0).await,

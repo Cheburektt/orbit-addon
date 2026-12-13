@@ -21,6 +21,11 @@
     };
     const __qusaBridge = {
       saveConfig: (cfg) => __qInv('qusa:save-config', cfg),
+      miniPlayerOpen: (payload) => __qInv('window:mini-player-open', payload),
+      miniPlayerClose: () => __qInv('window:mini-player-close'),
+      miniPlayerState: (payload) => __qInv('window:mini-player-state', payload),
+      onMiniPlayerControl: (cb) => __qSub('window:mini-player-control', cb),
+      onMiniPlayerClosed: (cb) => __qSub('window:mini-player-closed', cb),
       getMediaState: () => __qInv('qusa:get-media-state'),
       mediaControl: (action) => __qInv('qusa:media-control', action),
       mediaSeek: (seconds) => __qInv('qusa:media-seek', seconds),

@@ -8,6 +8,11 @@
 
   const qusaBridge = {
     saveConfig: (cfg) => inv('qusa:save-config', cfg),
+    miniPlayerOpen: (payload) => inv('window:mini-player-open', payload),
+    miniPlayerClose: () => inv('window:mini-player-close'),
+    miniPlayerState: (payload) => inv('window:mini-player-state', payload),
+    onMiniPlayerControl: (cb) => sub('window:mini-player-control', cb),
+    onMiniPlayerClosed: (cb) => sub('window:mini-player-closed', cb),
     getMediaState: () => inv('qusa:get-media-state'),
     mediaControl: (action) => inv('qusa:media-control', action),
     mediaSeek: (seconds) => inv('qusa:media-seek', seconds),

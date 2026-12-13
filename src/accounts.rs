@@ -1,4 +1,5 @@
 use crate::config_pickers::{agy_home_dir, get_parent_hwnd};
+use crate::md5::md5_hex;
 use base64::Engine as _;
 use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
@@ -16,6 +17,8 @@ struct AccountEntry {
     email: String,
     #[serde(default)]
     cred_user: String,
+    #[serde(default)]
+    cred_hash: String,
     #[serde(default)]
     saved_at: u64,
     /// DPAPI-encrypted raw credential bytes (base64)
@@ -101,8 +104,60 @@ fn load_vault() -> AccountsVault {
 
 fn save_vault(v: &AccountsVault) -> Result<(), String> {
     fs::create_dir_all(vault_dir()).map_err(|e| e.to_string())?;
+    let p = vault_path();
     let txt = serde_json::to_string_pretty(v).map_err(|e| e.to_string())?;
-    fs::write(vault_path(), txt).map_err(|e| e.to_string())
+    let tmp = p.with_extension(format!("json.tmp.{}", std::process::id()));
+    if fs::write(&tmp, &txt).is_ok() {
+        if fs::rename(&tmp, &p).is_err() {
+            fs::write(&p, &txt).map_err(|e| e.to_string())?;
+            let _ = fs::remove_file(&tmp);
+        }
+        Ok(())
+    } else {
+        fs::write(&p, &txt).map_err(|e| e.to_string())
+    }
+}
+
+fn extract_email_from_blob(raw_blob: &[u8]) -> String {
+    let scan_text = |text: &str| -> Option<String> {
+        for token in text.split(|c: char| !(c.is_ascii_alphanumeric() || matches!(c, '@' | '.' | '_' | '-' | '+'))) {
+            if token.len() < 6 || token.len() > 120 {
+                continue;
+            }
+            if let Some(at) = token.find('@') {
+                let local = &token[..at];
+                let domain = &token[at + 1..];
+                if !local.is_empty()
+                    && domain.contains('.')
+                    && !domain.starts_with('.')
+                    && !domain.ends_with('.')
+                    && !domain.contains('@')
+                {
+                    let tld = domain.rsplit('.').next().unwrap_or("");
+                    if tld.len() >= 2 && tld.chars().all(|ch| ch.is_ascii_alphabetic()) {
+                        return Some(token.to_string());
+                    }
+                }
+            }
+        }
+        None
+    };
+
+    let ascii_lossy = String::from_utf8_lossy(raw_blob);
+    if let Some(e) = scan_text(&ascii_lossy) {
+        return e;
+    }
+    if raw_blob.len() >= 12 && raw_blob.len() % 2 == 0 {
+        let u16s: Vec<u16> = raw_blob
+            .chunks_exact(2)
+            .map(|c| u16::from_le_bytes([c[0], c[1]]))
+            .collect();
+        let utf16_lossy = String::from_utf16_lossy(&u16s);
+        if let Some(e) = scan_text(&utf16_lossy) {
+            return e;
+        }
+    }
+    String::new()
 }
 
 // --- Native Windows Credential Manager (advapi32) + DPAPI (crypt32) ---
@@ -336,10 +391,130 @@ fn public_list(v: &AccountsVault, logged_in: bool) -> Value {
     })
 }
 
+#[cfg(windows)]
+fn sync_current_session_into_vault(
+    v: &mut AccountsVault,
+    explicit_label: Option<&str>,
+) -> Result<bool, String> {
+    let (cred_user, raw_blob) = match win_cred::read_cred(CRED_TARGET) {
+        Some(pair) if !pair.1.is_empty() => pair,
+        _ => return Ok(false),
+    };
+
+    let cred_hash = md5_hex(&raw_blob);
+    let mut email = read_app_login_email();
+    if email.is_empty() {
+        email = extract_email_from_blob(&raw_blob);
+    }
+    let clean_label = explicit_label
+        .map(str::trim)
+        .filter(|s| !s.is_empty())
+        .map(|s| s.to_string());
+
+    // Find existing account by email, cred_hash, explicit label, or decrypted legacy blob match
+    let mut matched_idx: Option<usize> = None;
+    if !email.is_empty() {
+        matched_idx = v
+            .accounts
+            .iter()
+            .position(|a| !a.email.is_empty() && a.email.eq_ignore_ascii_case(&email));
+    }
+    if matched_idx.is_none() {
+        matched_idx = v
+            .accounts
+            .iter()
+            .position(|a| !a.cred_hash.is_empty() && a.cred_hash == cred_hash);
+    }
+    if matched_idx.is_none() {
+        if let Some(ref lbl) = clean_label {
+            matched_idx = v.accounts.iter().position(|a| a.label == *lbl);
+        }
+    }
+    if matched_idx.is_none() {
+        // Legacy vault entries saved before cred_hash existed: verify by unprotecting once
+        for (idx, a) in v.accounts.iter().enumerate() {
+            if a.cred_hash.is_empty() && !a.dpapi_blob_b64.is_empty() {
+                if let Ok(enc) = base64::engine::general_purpose::STANDARD.decode(&a.dpapi_blob_b64) {
+                    if let Ok(plain) = win_cred::dpapi_unprotect(&enc) {
+                        if plain == raw_blob {
+                            matched_idx = Some(idx);
+                            break;
+                        }
+                    }
+                }
+            }
+        }
+    }
+
+    let now = SystemTime::now()
+        .duration_since(UNIX_EPOCH)
+        .map(|d| d.as_millis() as u64)
+        .unwrap_or(0);
+
+    let mut dirty = false;
+    if let Some(idx) = matched_idx {
+        let entry = &mut v.accounts[idx];
+        if entry.cred_hash != cred_hash || entry.dpapi_blob_b64.is_empty() {
+            let protected = win_cred::dpapi_protect(&raw_blob)?;
+            entry.dpapi_blob_b64 = base64::engine::general_purpose::STANDARD.encode(protected);
+            entry.cred_hash = cred_hash;
+            entry.saved_at = now;
+            dirty = true;
+        }
+        if !cred_user.is_empty() && entry.cred_user != cred_user {
+            entry.cred_user = cred_user;
+            dirty = true;
+        }
+        if !email.is_empty() && !entry.email.eq_ignore_ascii_case(&email) {
+            entry.email = email.clone();
+            if entry.label.is_empty() || entry.label.starts_with("Аккаунт ") {
+                entry.label = email.clone();
+            }
+            dirty = true;
+        }
+        if let Some(lbl) = clean_label {
+            if entry.label != lbl {
+                entry.label = lbl;
+                dirty = true;
+            }
+        }
+        if v.active_id != entry.id {
+            v.active_id = entry.id.clone();
+            dirty = true;
+        }
+    } else {
+        let protected = win_cred::dpapi_protect(&raw_blob)?;
+        let b64 = base64::engine::general_purpose::STANDARD.encode(protected);
+        let lbl = clean_label
+            .or_else(|| if !email.is_empty() { Some(email.clone()) } else { None })
+            .unwrap_or_else(|| format!("Аккаунт {}", v.accounts.len() + 1));
+        let id = format!("acc-{now:x}");
+        v.active_id = id.clone();
+        v.accounts.push(AccountEntry {
+            id,
+            label: lbl,
+            email,
+            cred_user,
+            cred_hash,
+            saved_at: now,
+            dpapi_blob_b64: b64,
+        });
+        dirty = true;
+    }
+
+    if dirty {
+        save_vault(v)?;
+    }
+    Ok(true)
+}
+
 pub fn list_accounts() -> Value {
-    let v = load_vault();
+    let mut v = load_vault();
     #[cfg(windows)]
-    let logged_in = win_cred::read_cred(CRED_TARGET).is_some();
+    let logged_in = match sync_current_session_into_vault(&mut v, None) {
+        Ok(b) => b,
+        Err(_) => win_cred::read_cred(CRED_TARGET).is_some(),
+    };
     #[cfg(not(windows))]
     let logged_in = false;
     public_list(&v, logged_in)
@@ -353,55 +528,12 @@ pub fn save_current_account(label: Option<&str>) -> Value {
     }
     #[cfg(windows)]
     {
-        let (cred_user, raw_blob) = match win_cred::read_cred(CRED_TARGET) {
-            Some(pair) if !pair.1.is_empty() => pair,
-            _ => return json!({ "ok": false, "error": "Не найдена активная сессия Antigravity в Windows Credential Manager" }),
-        };
-        let protected = match win_cred::dpapi_protect(&raw_blob) {
-            Ok(b) => b,
-            Err(e) => return json!({ "ok": false, "error": e }),
-        };
-        let b64 = base64::engine::general_purpose::STANDARD.encode(protected);
-        let email = read_app_login_email();
-        let now = SystemTime::now()
-            .duration_since(UNIX_EPOCH)
-            .map(|d| d.as_millis() as u64)
-            .unwrap_or(0);
-        let lbl = label
-            .map(str::trim)
-            .filter(|s| !s.is_empty())
-            .map(|s| s.to_string())
-            .or_else(|| if !email.is_empty() { Some(email.clone()) } else { None })
-            .unwrap_or_else(|| format!("Аккаунт {}", now % 1000));
-
         let mut v = load_vault();
-        if let Some(existing) = v
-            .accounts
-            .iter_mut()
-            .find(|a| (!email.is_empty() && a.email == email) || a.label == lbl)
-        {
-            existing.label = lbl;
-            existing.email = email;
-            existing.cred_user = cred_user;
-            existing.dpapi_blob_b64 = b64;
-            existing.saved_at = now;
-            v.active_id = existing.id.clone();
-        } else {
-            let id = format!("acc-{now:x}");
-            v.active_id = id.clone();
-            v.accounts.push(AccountEntry {
-                id,
-                label: lbl,
-                email,
-                cred_user,
-                saved_at: now,
-                dpapi_blob_b64: b64,
-            });
+        match sync_current_session_into_vault(&mut v, label) {
+            Ok(true) => public_list(&v, true),
+            Ok(false) => json!({ "ok": false, "error": "Не найдена активная сессия Antigravity в Windows Credential Manager" }),
+            Err(e) => json!({ "ok": false, "error": e }),
         }
-        if let Err(e) = save_vault(&v) {
-            return json!({ "ok": false, "error": e });
-        }
-        public_list(&v, true)
     }
 }
 
@@ -414,6 +546,8 @@ pub fn switch_account(id: &str) -> Value {
     #[cfg(windows)]
     {
         let mut v = load_vault();
+        // Auto-save currently active session before switching away so newly logged-in accounts are NEVER lost!
+        let _ = sync_current_session_into_vault(&mut v, None);
         let target = match v.accounts.iter().find(|a| a.id == id).cloned() {
             Some(a) => a,
             None => return json!({ "ok": false, "error": "Аккаунт не найден в списке" }),

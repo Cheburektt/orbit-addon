@@ -2,6 +2,13 @@
 (() => {
 if (window.__qusaInjected) return;
 window.__qusaInjected = true;
+function resolveQusaThemeUrl(u) {
+  if (typeof u !== 'string') return '';
+  if (!u.startsWith('agy-theme://')) return u;
+  const base = window.__QUSA_THEME_BASE__;
+  if (!base) return u;
+  return `${base}/${u.slice('agy-theme://'.length)}`;
+}
 /**
  * Qusa Custom UI & Full Russian Localization Injector for Antigravity
  * Runs in main world via hubContents.executeJavaScript on did-finish-load.
@@ -1317,6 +1324,8 @@ const RU_DICT = {
   'Gemini Models': 'Модели Gemini',
   'Claude and GPT models': 'Модели Claude и GPT',
   'Claude and GPT Models': 'Модели Claude и GPT',
+  'Higher limits on AI Ultra': 'Выше лимиты на AI Ultra',
+  'Upgrade to AI Ultra': 'Перейти на AI Ultra',
   'Other Models': 'Другие модели',
   'All Models': 'Все модели',
   'left': 'осталось',
@@ -1578,6 +1587,31 @@ const QUSA_PETS = [
     </svg>`,
   },
   {
+    id: 'pixel-codex',
+    name: 'Codex',
+    desc: 'Оригинальный компаньон Codex',
+    baseFacing: 'right',
+    svg: `<svg class="qusa-pet-svg" viewBox="0 0 16 14" shape-rendering="crispEdges" xmlns="http://www.w3.org/2000/svg">
+      <rect x="5" y="0" width="6" height="1" fill="#8aa4ff"/>
+      <rect x="3" y="1" width="10" height="1" fill="#8aa4ff"/>
+      <rect x="2" y="2" width="12" height="1" fill="#637eff"/>
+      <rect x="1" y="3" width="14" height="4" fill="#637eff"/>
+      <rect x="2" y="7" width="12" height="2" fill="#485fe0"/>
+      <rect x="4" y="3" width="8" height="4" fill="#151a36"/>
+      <rect x="5" y="4" width="1" height="1" fill="#ffffff"/>
+      <rect x="6" y="5" width="1" height="1" fill="#ffffff"/>
+      <rect x="5" y="6" width="1" height="1" fill="#ffffff"/>
+      <rect x="8" y="6" width="3" height="1" fill="#e0f2fe"/>
+      <rect x="5" y="9" width="6" height="3" fill="#485fe0"/>
+      <rect x="3" y="9" width="2" height="2" fill="#637eff"/>
+      <rect x="11" y="9" width="2" height="2" fill="#637eff"/>
+      <rect x="6" y="10" width="1" height="1" fill="#e0f2fe"/>
+      <rect x="8" y="10" width="2" height="1" fill="#e0f2fe"/>
+      <rect x="5" y="12" width="2" height="2" fill="#3243b5"/>
+      <rect x="9" y="12" width="2" height="2" fill="#3243b5"/>
+    </svg>`,
+  },
+  {
     id: 'pixel-ghost',
     name: 'Белый Призрак',
     desc: 'Пиксельный маскот в стиле Claude',
@@ -1769,8 +1803,11 @@ function loadConfig() {
 
 function saveConfig(cfg) {
   try {
-    // Keep window.__qusaInitialConfig updated so every loadConfig() sees the latest toggles immediately!
+    // Keep window.__qusaInitialConfig AND boot-time shared cfg object synchronized so stale closures NEVER overwrite petId or other toggles!
     window.__qusaInitialConfig = { ...cfg };
+    if (window.__qusaLiveCfg && window.__qusaLiveCfg !== cfg) {
+      Object.assign(window.__qusaLiveCfg, cfg);
+    }
   } catch {}
   try {
     const bp = cfg && cfg.coverBeatPulse !== false;
@@ -1925,7 +1962,8 @@ function injectStyles(cfg) {
   if (!styleEl) {
     styleEl = document.createElement('style');
     styleEl.id = 'qusa-custom-styles';
-    document.head.appendChild(styleEl);
+    const host = document.head || document.documentElement;
+    if (host) host.appendChild(styleEl);
   }
 
   const pAlpha = cfg.panelAlpha !== undefined ? cfg.panelAlpha : 0.68;
@@ -2223,6 +2261,48 @@ function injectStyles(cfg) {
       overflow-y: auto !important;
     }
 
+    /* Smoothly push entire Antigravity UI down 36px while Dynamic Island is visible so it NEVER overlaps topbar tabs or buttons! */
+    #root, #app {
+      position: fixed !important;
+      left: 0 !important;
+      right: 0 !important;
+      top: 0 !important;
+      height: 100vh !important;
+      transition: top 0.34s cubic-bezier(0.22, 1, 0.36, 1), height 0.34s cubic-bezier(0.22, 1, 0.36, 1) !important;
+    }
+    body[data-qusa-island-push="1"]:not([data-qusa-music-fs="1"]):not([data-qusa-native-fs="1"]):not([data-qusa-music-app-open="1"]) #root,
+    body[data-qusa-island-push="1"]:not([data-qusa-music-fs="1"]):not([data-qusa-native-fs="1"]):not([data-qusa-music-app-open="1"]) #app {
+      top: 36px !important;
+      height: calc(100vh - 36px) !important;
+    }
+    body[data-qusa-island-push="1"]:not([data-qusa-music-fs="1"]):not([data-qusa-native-fs="1"]):not([data-qusa-music-app-open="1"]) #root > div,
+    body[data-qusa-island-push="1"]:not([data-qusa-music-fs="1"]):not([data-qusa-native-fs="1"]):not([data-qusa-music-app-open="1"]) #root > div > div,
+    body[data-qusa-island-push="1"]:not([data-qusa-music-fs="1"]):not([data-qusa-native-fs="1"]):not([data-qusa-music-app-open="1"]) #root [class*="h-screen"],
+    body[data-qusa-island-push="1"]:not([data-qusa-music-fs="1"]):not([data-qusa-native-fs="1"]):not([data-qusa-music-app-open="1"]) #root [class*="h-[100vh]"],
+    body[data-qusa-island-push="1"]:not([data-qusa-music-fs="1"]):not([data-qusa-native-fs="1"]):not([data-qusa-music-app-open="1"]) #root [class*="h-[100dvh]"] {
+      max-height: calc(100vh - 36px) !important;
+    }
+    /* Native fixed Antigravity window controls (— □ ×): smoothly slide down 36px WITH the app, and hide cleanly when Music App is open (zero duplicates!) */
+    [data-qusa-native-wc="1"] {
+      transition: top 0.34s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.2s ease !important;
+    }
+    body[data-qusa-island-push="1"]:not([data-qusa-music-fs="1"]):not([data-qusa-native-fs="1"]):not([data-qusa-music-app-open="1"]) [data-qusa-native-wc="1"] {
+      top: 36px !important;
+    }
+    body[data-qusa-music-app-open="1"] [data-qusa-native-wc="1"] {
+      opacity: 0 !important;
+      pointer-events: none !important;
+    }
+    /* Smoothly hide Dynamic Island when inside Qusa Music App! */
+    body[data-qusa-music-app-open="1"] #qusa-music-island {
+      opacity: 0 !important;
+      pointer-events: none !important;
+      transform: translateX(-50%) translateY(-16px) scale(0.86) !important;
+    }
+    body[data-qusa-music-app-open="1"] #qusa-music-island.custom-pos {
+      transform: translateY(-16px) scale(0.86) !important;
+    }
+
     /* Bigger Dynamic Island Music Capsule at Top-Center + Real Audio Visualizer */
     #qusa-music-island {
       position: fixed;
@@ -2288,6 +2368,350 @@ function injectStyles(cfg) {
     #qusa-music-island.visible:active {
       transform: translateX(-50%) translateY(0) scale(0.97);
     }
+    #qusa-music-island.custom-pos {
+      transform: translateY(-10px) scale(0.92);
+    }
+    #qusa-music-island.custom-pos.visible {
+      transform: translateY(0) scale(1);
+    }
+    #qusa-music-island.custom-pos.visible:active {
+      transform: translateY(0) scale(0.98);
+    }
+    #qusa-music-island.custom-pos.morphed-open {
+      transform: translateY(6px) scale(1.1) !important;
+    }
+    #qusa-music-island.dragging {
+      transition: border-color 0.15s ease, box-shadow 0.15s ease !important;
+      cursor: grabbing !important;
+    }
+    #qusa-music-island.custom-width .qusa-mi-title-wrap {
+      flex: 1 1 auto !important;
+      max-width: none !important;
+      width: auto !important;
+      min-width: 24px !important;
+    }
+    #qusa-music-island .qusa-mi-resizer {
+      position: absolute;
+      top: -2px;
+      bottom: -2px;
+      width: 9px;
+      cursor: ew-resize;
+      z-index: 4;
+      background: transparent;
+    }
+    #qusa-music-island .qusa-mi-resizer.left { left: -3px; border-radius: 999px 0 0 999px; }
+    #qusa-music-island .qusa-mi-resizer.right { right: -3px; border-radius: 0 999px 999px 0; }
+    #qusa-music-island.mini-hidden {
+      opacity: 0 !important;
+      pointer-events: none !important;
+      transform: translateX(-50%) translateY(18px) scale(0.84) !important;
+    }
+    #qusa-music-island.custom-pos.mini-hidden {
+      transform: translateY(18px) scale(0.84) !important;
+    }
+
+    /* Dynamic Island Right-Click Menu */
+    #qusa-island-ctx-menu {
+      position: fixed;
+      z-index: 100025;
+      min-width: 178px;
+      padding: 6px;
+      border-radius: 13px;
+      background: var(--qusa-glass-bg);
+      backdrop-filter: blur(22px) saturate(180%);
+      -webkit-backdrop-filter: blur(22px) saturate(180%);
+      border: 1px solid var(--qusa-glass-border);
+      box-shadow: 0 18px 46px rgba(0, 0, 0, 0.55), var(--qusa-glass-highlight);
+      display: none;
+      flex-direction: column;
+      gap: 2px;
+      font-family: 'Google Sans', 'Product Sans', system-ui, sans-serif;
+      color: #f8fafc;
+      user-select: none;
+    }
+    #qusa-island-ctx-menu.open { display: flex; }
+    .qusa-ictx-item {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 10px;
+      width: 100%;
+      padding: 7px 10px;
+      border: none;
+      border-radius: 8px;
+      background: transparent;
+      color: #f1f5f9;
+      font-size: 12.5px;
+      font-weight: 500;
+      cursor: pointer;
+      text-align: left;
+      transition: background 0.14s ease, color 0.14s ease;
+    }
+    .qusa-ictx-item:hover { background: rgba(255, 255, 255, 0.12); color: #ffffff; }
+    .qusa-ictx-item.accent { color: var(--qusa-accent, #60a5fa); }
+    .qusa-ictx-sep { height: 1px; margin: 4px 6px; background: rgba(255, 255, 255, 0.10); }
+
+    /* Floating Mini-Player Mode (Square <-> Adaptive Wide with Track Dominant Color, Blur-on-Hover, 6-Dot Drag, Cover Swipe!) */
+    #qusa-music-mini {
+      position: fixed;
+      z-index: 100004;
+      border-radius: 20px;
+      overflow: hidden;
+      background: linear-gradient(135deg, var(--qusa-mini-bg-1, #1e293b) 0%, var(--qusa-mini-bg-2, #0f172a) 100%);
+      border: 1px solid rgba(255, 255, 255, 0.18);
+      box-shadow: 0 22px 58px rgba(0, 0, 0, 0.58), 0 0 28px var(--qusa-mini-glow, rgba(96, 165, 250, 0.22)), inset 0 1px 0 rgba(255, 255, 255, 0.20);
+      font-family: 'Google Sans', 'Product Sans', 'Roboto', system-ui, sans-serif;
+      color: #f8fafc;
+      user-select: none;
+      -webkit-app-region: no-drag;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      opacity: 0;
+      pointer-events: none;
+      transform: scale(0.76) translateY(-24px);
+      transition:
+        opacity 0.30s cubic-bezier(0.22, 1, 0.36, 1),
+        transform 0.36s cubic-bezier(0.22, 1, 0.36, 1),
+        background 0.45s ease,
+        box-shadow 0.40s ease;
+    }
+    #qusa-music-mini.open {
+      opacity: 1;
+      pointer-events: auto;
+      transform: scale(1) translateY(0);
+    }
+    #qusa-music-mini.closing {
+      opacity: 0 !important;
+      pointer-events: none !important;
+      transform: scale(0.76) translateY(-20px) !important;
+      transition: opacity 0.24s ease, transform 0.26s cubic-bezier(0.4, 0, 1, 1) !important;
+    }
+    #qusa-music-mini.dragging {
+      transition: background 0.35s ease !important;
+    }
+    body[data-qusa-music-fs="1"] #qusa-music-mini {
+      opacity: 0 !important;
+      pointer-events: none !important;
+    }
+    /* Cover stage: full-height centered square; when stretched wide, sides fill cleanly with track dominant color — NO cramped side panel! */
+    #qusa-music-mini .qusa-mm-cover-stage {
+      position: relative;
+      height: 100%;
+      aspect-ratio: 1 / 1;
+      max-width: 100%;
+      flex-shrink: 0;
+      overflow: hidden;
+      background: #0b0f19;
+      box-shadow: 0 0 36px rgba(0, 0, 0, 0.42);
+    }
+    #qusa-music-mini .qusa-mm-cover-img {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+      transform: scale(1);
+      filter: blur(0px) brightness(1);
+      transition: filter 0.34s cubic-bezier(0.22, 1, 0.36, 1), transform 0.38s cubic-bezier(0.22, 1, 0.36, 1), opacity 0.32s ease;
+    }
+    #qusa-music-mini:hover .qusa-mm-cover-img,
+    #qusa-music-mini.dragging .qusa-mm-cover-img {
+      filter: blur(11px) brightness(0.54) saturate(130%);
+      transform: scale(1.07);
+    }
+    #qusa-music-mini .qusa-mm-cover-fallback {
+      position: absolute;
+      inset: 0;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      color: rgba(255, 255, 255, 0.65);
+    }
+    #qusa-music-mini .qusa-mm-cover-fallback svg { width: 42%; height: 42%; }
+    @keyframes qusaMmNextIn {
+      from { transform: translateX(100%) scale(1.02); opacity: 0.35; }
+      to   { transform: translateX(0) scale(1); opacity: 1; }
+    }
+    @keyframes qusaMmNextOut {
+      from { transform: translateX(0) scale(1); opacity: 1; }
+      to   { transform: translateX(-100%) scale(0.96); opacity: 0.2; }
+    }
+    @keyframes qusaMmPrevIn {
+      from { transform: translateX(-100%) scale(1.02); opacity: 0.35; }
+      to   { transform: translateX(0) scale(1); opacity: 1; }
+    }
+    @keyframes qusaMmPrevOut {
+      from { transform: translateX(0) scale(1); opacity: 1; }
+      to   { transform: translateX(100%) scale(0.96); opacity: 0.2; }
+    }
+    .qusa-mm-anim-next-in  { animation: qusaMmNextIn  0.36s cubic-bezier(0.22, 1, 0.36, 1) forwards !important; }
+    .qusa-mm-anim-next-out { animation: qusaMmNextOut 0.36s cubic-bezier(0.22, 1, 0.36, 1) forwards !important; }
+    .qusa-mm-anim-prev-in  { animation: qusaMmPrevIn  0.36s cubic-bezier(0.22, 1, 0.36, 1) forwards !important; }
+    .qusa-mm-anim-prev-out { animation: qusaMmPrevOut 0.36s cubic-bezier(0.22, 1, 0.36, 1) forwards !important; }
+
+    /* Top hover bar: 6-dot drag handle (3x2) + Close X */
+    #qusa-music-mini .qusa-mm-top {
+      position: absolute;
+      top: 8px;
+      left: 10px;
+      right: 10px;
+      z-index: 6;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      pointer-events: none;
+      opacity: 0;
+      transform: translateY(-10px);
+      transition: opacity 0.26s cubic-bezier(0.22, 1, 0.36, 1), transform 0.30s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    #qusa-music-mini:hover .qusa-mm-top,
+    #qusa-music-mini.dragging .qusa-mm-top {
+      opacity: 1;
+      transform: translateY(0);
+    }
+    #qusa-music-mini .qusa-mm-drag-btn,
+    #qusa-music-mini .qusa-mm-close-btn {
+      pointer-events: auto;
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      height: 26px;
+      border-radius: 999px;
+      border: 1px solid rgba(255, 255, 255, 0.18);
+      background: rgba(8, 12, 22, 0.56);
+      backdrop-filter: blur(12px);
+      -webkit-backdrop-filter: blur(12px);
+      color: rgba(248, 250, 252, 0.92);
+      transition: background 0.16s ease, transform 0.16s ease, color 0.16s ease;
+    }
+    #qusa-music-mini .qusa-mm-drag-btn {
+      width: 34px;
+      cursor: grab;
+      padding: 0;
+    }
+    #qusa-music-mini .qusa-mm-drag-btn:active { cursor: grabbing; transform: scale(0.94); }
+    #qusa-music-mini .qusa-mm-drag-btn:hover { background: rgba(255, 255, 255, 0.20); }
+    #qusa-music-mini .qusa-mm-close-btn {
+      width: 26px;
+      cursor: pointer;
+      padding: 0;
+    }
+    #qusa-music-mini .qusa-mm-close-btn:hover { background: rgba(239, 68, 68, 0.78); color: #fff; transform: scale(1.06); }
+
+    /* Unified full-width hover overlay (never cramped into a side panel!) */
+    #qusa-music-mini .qusa-mm-body {
+      position: absolute;
+      inset: 0;
+      z-index: 4;
+      display: flex;
+      flex-direction: column;
+      justify-content: flex-end;
+      padding: 36px 14px 12px;
+      background: linear-gradient(180deg, rgba(6, 9, 16, 0.12) 0%, rgba(6, 9, 16, 0.38) 50%, rgba(6, 9, 16, 0.78) 100%);
+      opacity: 0;
+      transform: translateY(10px);
+      pointer-events: none;
+      box-sizing: border-box;
+      transition:
+        opacity 0.28s cubic-bezier(0.22, 1, 0.36, 1),
+        transform 0.32s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+    #qusa-music-mini:hover .qusa-mm-body {
+      opacity: 1;
+      transform: translateY(0);
+      pointer-events: auto;
+    }
+    #qusa-music-mini .qusa-mm-meta {
+      display: flex;
+      flex-direction: column;
+      gap: 4px;
+      min-width: 0;
+      margin-bottom: 10px;
+    }
+    #qusa-music-mini .qusa-mm-title {
+      font-size: 14.5px;
+      font-weight: 800;
+      line-height: 1.2;
+      color: var(--qusa-mini-title-color, #93c5fd);
+      text-shadow: 0 2px 10px rgba(0, 0, 0, 0.45);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      transition: color 0.35s ease;
+    }
+    #qusa-music-mini .qusa-mm-artist-row {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      min-width: 0;
+    }
+    #qusa-music-mini .qusa-mm-avatar {
+      width: 18px;
+      height: 18px;
+      border-radius: 50%;
+      object-fit: cover;
+      flex-shrink: 0;
+      border: 1px solid rgba(255, 255, 255, 0.28);
+      background: rgba(255, 255, 255, 0.10);
+    }
+    #qusa-music-mini .qusa-mm-artist {
+      font-size: 12px;
+      font-weight: 500;
+      color: rgba(241, 245, 249, 0.86);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+    #qusa-music-mini .qusa-mm-controls {
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      gap: 8px;
+      width: 100%;
+    }
+    #qusa-music-mini .qusa-mm-btn {
+      width: 30px;
+      height: 30px;
+      border-radius: 50%;
+      border: none;
+      background: rgba(255, 255, 255, 0.08);
+      color: rgba(248, 250, 252, 0.92);
+      display: inline-flex;
+      align-items: center;
+      justify-content: center;
+      cursor: pointer;
+      padding: 0;
+      flex-shrink: 0;
+      transition: background 0.16s ease, transform 0.16s ease, color 0.16s ease, opacity 0.16s ease;
+    }
+    #qusa-music-mini .qusa-mm-btn svg { width: 14px; height: 14px; fill: currentColor; }
+    #qusa-music-mini .qusa-mm-btn.stroke svg { fill: none; }
+    #qusa-music-mini .qusa-mm-btn:hover { background: rgba(255, 255, 255, 0.22); transform: scale(1.08); color: #fff; }
+    #qusa-music-mini .qusa-mm-btn:active { transform: scale(0.92); }
+    #qusa-music-mini .qusa-mm-btn.primary {
+      width: 36px;
+      height: 36px;
+      background: var(--qusa-mini-title-color, #60a5fa);
+      color: #090d16;
+      box-shadow: 0 6px 18px rgba(0, 0, 0, 0.34);
+    }
+    #qusa-music-mini .qusa-mm-btn.primary svg { width: 16px; height: 16px; }
+    #qusa-music-mini .qusa-mm-btn.primary:hover { filter: brightness(1.1); transform: scale(1.08); }
+    #qusa-music-mini .qusa-mm-btn.active { color: var(--qusa-mini-title-color, #60a5fa); background: rgba(255, 255, 255, 0.16); }
+    #qusa-music-mini .qusa-mm-btn.off { opacity: 0.56; }
+
+    /* 8-edge resize handles for Floating Mini-Player */
+    #qusa-music-mini .qusa-mm-rz { position: absolute; z-index: 8; }
+    #qusa-music-mini .qusa-mm-rz[data-dir="n"]  { top: 0; left: 10px; right: 10px; height: 6px; cursor: ns-resize; }
+    #qusa-music-mini .qusa-mm-rz[data-dir="s"]  { bottom: 0; left: 10px; right: 10px; height: 6px; cursor: ns-resize; }
+    #qusa-music-mini .qusa-mm-rz[data-dir="e"]  { right: 0; top: 10px; bottom: 10px; width: 6px; cursor: ew-resize; }
+    #qusa-music-mini .qusa-mm-rz[data-dir="w"]  { left: 0; top: 10px; bottom: 10px; width: 6px; cursor: ew-resize; }
+    #qusa-music-mini .qusa-mm-rz[data-dir="ne"] { top: 0; right: 0; width: 12px; height: 12px; cursor: nesw-resize; }
+    #qusa-music-mini .qusa-mm-rz[data-dir="nw"] { top: 0; left: 0; width: 12px; height: 12px; cursor: nwse-resize; }
+    #qusa-music-mini .qusa-mm-rz[data-dir="se"] { bottom: 0; right: 0; width: 12px; height: 12px; cursor: nwse-resize; }
+    #qusa-music-mini .qusa-mm-rz[data-dir="sw"] { bottom: 0; left: 0; width: 12px; height: 12px; cursor: nesw-resize; }
     #qusa-music-island.compact {
       padding: 3px;
       gap: 0;
@@ -3612,7 +4036,7 @@ function injectStyles(cfg) {
       padding-top: 2px !important;
     }
 
-    /* Unified Liquid Glass for floating "Scroll to bottom" (↓) button above composer */
+    /* Unified Liquid Glass for floating "Scroll to bottom" (↓) & "Scroll to top" (↑) / dark circular arrow buttons */
     [data-qusa-scroll-btn="1"] {
       background-color: var(--qusa-glass-bg) !important;
       background-image: none !important;
@@ -3622,6 +4046,9 @@ function injectStyles(cfg) {
       box-shadow: var(--qusa-glass-shadow) !important;
       color: #f8fafc !important;
       transition: background-color 0.16s ease, border-color 0.16s ease, transform 0.16s ease, box-shadow 0.16s ease !important;
+    }
+    [data-qusa-scroll-btn="1"] svg {
+      color: #f8fafc !important;
     }
     [data-qusa-scroll-btn="1"]:hover {
       background-color: var(--qusa-accent-soft) !important;
@@ -3776,30 +4203,73 @@ function injectStyles(cfg) {
       background-color: transparent !important;
     }
 
-    /* Remove ALL dark fade gradient strips (Tailwind v3 & v4: vertical & horizontal, e.g. next to Open IDE & sidebar hover icons) */
-    [class*="bg-gradient-to-t"],
-    [class*="bg-gradient-to-b"],
-    [class*="bg-gradient-to-l"],
-    [class*="bg-gradient-to-r"],
-    [class*="bg-linear-to-t"],
-    [class*="bg-linear-to-b"],
-    [class*="bg-linear-to-l"],
-    [class*="bg-linear-to-r"],
-    [class*="from-background"],
-    [class*="via-background"],
-    [class*="to-background"],
-    [class*="from-sidebar"],
-    [class*="via-sidebar"],
-    [class*="to-sidebar"] {
+    /* Remove ALL native dark fade gradient strips & backdrop masks at 0ms BEFORE first paint (zero doubling over Liquid Glass!) */
+    :is(
+      [class*="bg-gradient-to-"],
+      [class*="bg-linear-to-"],
+      [class*="bg-[linear-gradient"],
+      [class*="from-background"],
+      [class*="via-background"],
+      [class*="to-background"],
+      [class*="from-sidebar"],
+      [class*="via-sidebar"],
+      [class*="to-sidebar"],
+      [class*="from-card"],
+      [class*="to-card"],
+      [class*="from-popover"],
+      [class*="to-popover"],
+      [class*="from-surface"],
+      [class*="to-surface"],
+      [class*="from-muted"],
+      [class*="to-muted"],
+      [class*="from-black"],
+      [class*="to-black"],
+      [class*="from-zinc-9"],
+      [class*="from-neutral-9"],
+      [class*="from-slate-9"],
+      [class*="from-gray-9"],
+      [class*="from-[#0"],
+      [class*="from-[#1"],
+      [class*="from-[#2"],
+      [class*="to-[#0"],
+      [class*="to-[#1"],
+      [class*="to-[#2"],
+      [data-qusa-fade-nuked="1"],
+      [class*="pointer-events-none"][style*="gradient"],
+      div[style*="pointer-events: none"][style*="gradient"],
+      div[style*="pointer-events:none"][style*="gradient"],
+      header [style*="gradient"],
+      footer [style*="gradient"],
+      [data-qusa-composer-outer="1"] [style*="gradient"]
+    ):not([data-qusa-skip]):not([data-qusa-skip] *):not([id^="qusa-"]):not([class*="qusa-"]):not([role="progressbar"]):not(button):not(a) {
       background-image: none !important;
       background-color: transparent !important;
+      --tw-gradient-from: transparent !important;
+      --tw-gradient-via: transparent !important;
+      --tw-gradient-to: transparent !important;
+      --tw-gradient-stops: transparent !important;
+    }
+
+    [data-qusa-composer-outer="1"],
+    [data-qusa-composer-outer="1"]::before,
+    [data-qusa-composer-outer="1"]::after,
+    header::before,
+    header::after {
+      background-image: none !important;
+      --tw-gradient-from: transparent !important;
+      --tw-gradient-via: transparent !important;
+      --tw-gradient-to: transparent !important;
+      --tw-gradient-stops: transparent !important;
     }
 
     /* Single outer Liquid Glass frame for the bottom composer — IDENTICAL glass material to sidebar & menus */
     [data-qusa-composer-box="1"], [class*="composer"], [class*="Composer"], [class*="inputBox"] {
       position: relative !important;
+      isolation: isolate !important;
+      z-index: 2 !important;
       overflow: visible !important;
       background-color: var(--qusa-glass-bg) !important;
+      background-image: none !important;
       backdrop-filter: blur(var(--qusa-glass-blur)) saturate(160%) !important;
       -webkit-backdrop-filter: blur(var(--qusa-glass-blur)) saturate(160%) !important;
       border: 1px solid var(--qusa-glass-border) !important;
@@ -3946,13 +4416,18 @@ function injectStyles(cfg) {
     }
     /* Floating side-flyout submenus (View Usage / Effort) rendered inside a parent [role="menu"]!
        NOTE: Chromium CANNOT compute nested backdrop-filter inside a parent that already has backdrop-filter!
-       So we give nested flyouts a real fixed-portal glass underlay (#qusa-submenu-backdrop) synced to their rect! */
-    [data-qusa-submenu-glass="1"] {
+       So we give ONLY genuinely nested flyouts a real fixed-portal glass underlay (.qusa-submenu-glass-portal) synced to their rect,
+       and strip ALL glass/border/shadow/backdrop-filter from the submenu node itself so glass NEVER stacks 2x (which washed out color on hover)! */
+    html body [data-qusa-submenu-glass="1"],
+    html body [data-radix-popper-content-wrapper] > [data-qusa-submenu-glass="1"],
+    html body [role="menu"][data-qusa-submenu-glass="1"] {
       background: transparent !important;
       background-color: transparent !important;
       background-image: none !important;
-      border: 1px solid var(--qusa-glass-border) !important;
-      box-shadow: var(--qusa-glass-shadow) !important;
+      backdrop-filter: none !important;
+      -webkit-backdrop-filter: none !important;
+      border-color: transparent !important;
+      box-shadow: none !important;
       z-index: 60 !important;
     }
     .qusa-submenu-glass-portal {
@@ -6310,6 +6785,7 @@ function injectStyles(cfg) {
     }
 
     /* Claude-style Reasoning Bar inside Model Menu (matches reference thick glossy pill slider!) */
+    [data-qusa-claude-effort="1"] [data-qusa-orig-model]:not([data-qusa-orchestrator="1"]) [data-qusa-chevron="1"],
     [data-qusa-claude-effort="1"] [data-qusa-orig-model]:not([data-qusa-orchestrator="1"]) svg[data-qusa-chevron="1"],
     [data-qusa-claude-effort="1"] .qusa-ncm-arrow,
     [data-qusa-claude-effort="1"] .qusa-split-model-chevron {
@@ -7626,7 +8102,7 @@ function renderSnowdriftCanvas(cfgOverride) {
   if (!drift) return;
   const cfg = cfgOverride || loadConfig();
   const sStyle = (cfg && cfg.snowdriftStyle) || 'google';
-  const customImgUrl = (sStyle === 'custom' && cfg && cfg.snowdriftImgUrl) ? String(cfg.snowdriftImgUrl).trim() : '';
+  const customImgUrl = (sStyle === 'custom' && cfg && cfg.snowdriftImgUrl) ? resolveQusaThemeUrl(String(cfg.snowdriftImgUrl).trim()) : '';
 
   let imgEl = drift.querySelector('img.qusa-snowdrift-img');
   let cvs = drift.querySelector('canvas');
@@ -8458,7 +8934,7 @@ function updateBackgroundLayer(cfg) {
   startCanvasFx(getTheme(cfg), cfg);
 
   const theme = getTheme(cfg);
-  const activeUrl = (cfg.customUrl || '').trim() || theme.bgUrl;
+  const activeUrl = resolveQusaThemeUrl((cfg.customUrl || '').trim() || theme.bgUrl);
   const host = document.getElementById('qusa-bg-media-host');
   if (!host) return;
 
@@ -8500,7 +8976,7 @@ function getActivePet(cfg) {
   return QUSA_PETS.find((p) => p.id === id) || QUSA_PETS[0];
 }
 
-function openPetsModal(cfg) {
+function openPetsModal(_cfg) {
   let modal = document.getElementById('qusa-pets-modal');
   if (!modal) {
     modal = document.createElement('div');
@@ -8540,34 +9016,44 @@ function openPetsModal(cfg) {
     const roamToggle = document.getElementById('qusa-pet-roam-toggle');
     if (scaleRange) {
       scaleRange.addEventListener('input', () => {
-        cfg.petScale = parseFloat(scaleRange.value) || 1.0;
-        if (scaleVal) scaleVal.textContent = `${Math.round(cfg.petScale * 100)}%`;
-        saveConfig(cfg);
+        const liveCfg = loadConfig();
+        liveCfg.petScale = parseFloat(scaleRange.value) || 1.0;
+        if (scaleVal) scaleVal.textContent = `${Math.round(liveCfg.petScale * 100)}%`;
+        saveConfig(liveCfg);
+        QUSA_PET_STATE.cfgRef = liveCfg;
         const petEl = document.getElementById('qusa-composer-pet');
-        if (petEl) petEl.style.setProperty('--qusa-pet-scale', String(cfg.petScale));
+        if (petEl) petEl.style.setProperty('--qusa-pet-scale', String(liveCfg.petScale));
       });
     }
     if (roamToggle) {
       roamToggle.addEventListener('change', () => {
-        cfg.petRoam = roamToggle.checked;
-        saveConfig(cfg);
+        const liveCfg = loadConfig();
+        liveCfg.petRoam = roamToggle.checked;
+        saveConfig(liveCfg);
+        QUSA_PET_STATE.cfgRef = liveCfg;
+        if (liveCfg.petRoam) {
+          QUSA_PET_STATE.idleSince = 0;
+          QUSA_PET_STATE.waitUntil = performance.now() + 500;
+        }
       });
     }
   }
 
+  const initCfg = loadConfig();
   const scaleRange = document.getElementById('qusa-pet-scale-range');
   const scaleVal = document.getElementById('qusa-pet-scale-val');
   const roamToggle = document.getElementById('qusa-pet-roam-toggle');
-  const curScale = typeof cfg.petScale === 'number' ? cfg.petScale : 1.0;
+  const curScale = typeof initCfg.petScale === 'number' ? initCfg.petScale : 1.0;
   if (scaleRange) scaleRange.value = String(curScale);
   if (scaleVal) scaleVal.textContent = `${Math.round(curScale * 100)}%`;
-  if (roamToggle) roamToggle.checked = cfg.petRoam !== false;
+  if (roamToggle) roamToggle.checked = initCfg.petRoam !== false;
 
   const renderPets = () => {
     const grid = document.getElementById('qusa-pets-grid');
     if (!grid) return;
     grid.innerHTML = '';
-    const activeId = (cfg && cfg.petId) || 'pixel-ghost';
+    const freshCfg = loadConfig();
+    const activeId = (freshCfg && freshCfg.petId) || 'pixel-ghost';
     for (const pet of QUSA_PETS) {
       const card = document.createElement('div');
       card.className = 'qusa-pet-card' + (activeId === pet.id ? ' active' : '');
@@ -8580,11 +9066,31 @@ function openPetsModal(cfg) {
         <div class="qusa-pet-card-desc">${pet.desc}</div>
       `;
       card.addEventListener('click', () => {
-        cfg.petId = pet.id;
-        saveConfig(cfg);
+        const liveCfg = loadConfig();
+        liveCfg.petId = pet.id;
+        saveConfig(liveCfg);
+        QUSA_PET_STATE.cfgRef = liveCfg;
         renderPets();
-        updatePetButtonIcon(cfg);
-        updateComposerWidgets(cfg);
+        updatePetButtonIcon(liveCfg);
+        // Immediately switch on-screen pet without waiting for composerCard scan!
+        const livePetEl = document.getElementById('qusa-composer-pet');
+        if (pet.id === 'none') {
+          if (livePetEl) livePetEl.remove();
+        } else if (livePetEl) {
+          livePetEl.setAttribute('data-pet-id', pet.id);
+          livePetEl.title = `${pet.name} (нажми чтобы погладить · перетащи мышкой · ПКМ — выбор питомца)`;
+          let cvs = livePetEl.querySelector('canvas.qusa-pet-canvas');
+          if (!cvs) {
+            livePetEl.innerHTML = `<canvas class="qusa-pet-canvas" width="${QUSA_PET_GRID_W}" height="${QUSA_PET_GRID_H}"></canvas>`;
+            cvs = livePetEl.querySelector('canvas.qusa-pet-canvas');
+          }
+          QUSA_PET_STATE.lastFrameKey = '';
+          QUSA_PET_STATE.idleSince = 0;
+          QUSA_PET_STATE.mode = 'idle';
+          QUSA_PET_STATE.pettedUntil = performance.now() + 450;
+          if (cvs) drawQusaPetFrame(cvs, pet.id, QUSA_PET_STATE.isWorking ? 'work' : 'pet', 0, false);
+        }
+        updateComposerWidgets(liveCfg);
       });
       grid.appendChild(card);
     }
@@ -8913,7 +9419,7 @@ function mountStyleButtonNextToSettings(cfg) {
     petsBtnEl.innerHTML = `<span class="qusa-pet-btn-icon">${previewSvg}</span><span>Питомцы</span>`;
     petsBtnEl.addEventListener('click', (e) => {
       e.stopPropagation();
-      openPetsModal(cfg);
+      openPetsModal(loadConfig());
     });
     settingsRowContainer.parentElement.insertBefore(petsBtnEl, settingsRowContainer);
   }
@@ -8938,7 +9444,11 @@ function mountStyleButtonNextToSettings(cfg) {
       openAccountsPopover(accBtn);
     });
     petsBtnEl.parentElement.insertBefore(accBtn, petsBtnEl);
-    refreshAccountsCache();
+    refreshAccountsCache().then((res) => {
+      if (!res || !res.activeId || !res.loggedIn) {
+        setTimeout(() => { refreshAccountsCache(); }, 2500);
+      }
+    });
   }
   if (typeof window.__qusaMountSidebarMusicButton === 'function') {
     window.__qusaMountSidebarMusicButton();
@@ -8977,14 +9487,16 @@ function normalizeSidebarChatTitle(rawText) {
 }
 
 function getActiveTopbarChatTitle() {
-  // Check top breadcrumb ("flyvisuals2 / Новый диалог" or conversation header)
+  // Check top breadcrumb ("flyvisuals2 / Real Chat Title"), skipping Qusa overlays, buttons (Open IDE), and generic placeholders!
   const topEls = document.querySelectorAll('header span, header div, [class*="topbar"] span, [class*="TopBar"] span, [class*="titlebar"] span');
+  const ignoreRe = /^(flyvisuals2|Desktop|Antigravity|Проекты|Projects|Вид|View|Окно|Window|Обзор|Overview|Проверка|Review|Open IDE|Открыть IDE|Code|Work|New Conversation|Новый диалог|New Chat|Новый чат|Untitled|Untitled Conversation|Без названия|Плагины|Plugins|Автоматизации|Automations|Кастомизация|Customizations|Настройки|Settings)$/i;
   for (const el of topEls) {
     if (el.children.length > 0) continue;
+    if (el.closest('[data-qusa-skip], #qusa-music-island, #qusa-win-controls, #qusa-mode-switcher, button, a, [role="button"]')) continue;
     const r = el.getBoundingClientRect();
     if (r.left < 180 || r.top > 56 || r.width === 0 || r.height === 0) continue;
     const txt = (el.textContent || '').trim();
-    if (!txt || txt === '/' || /^(flyvisuals2|Desktop|Antigravity|Проекты|Вид|Окно|Обзор|Overview|Проверка|Review)$/i.test(txt)) continue;
+    if (!txt || txt === '/' || ignoreRe.test(txt)) continue;
     if (txt.length >= 2 && txt.length <= 120) return txt;
   }
   return '';
@@ -10396,7 +10908,7 @@ function createStyleUI(cfg) {
         iconPrev.className = 'qusa-model-icon-preview';
         const customIconUrl = cfg.modelIcons && cfg.modelIcons[orig];
         if (customIconUrl) {
-          iconPrev.innerHTML = `<img src="${customIconUrl}" alt="" />`;
+          iconPrev.innerHTML = `<img src="${resolveQusaThemeUrl(customIconUrl)}" alt="" />`;
         } else {
           iconPrev.innerHTML = getDefaultModelFamilySvg(orig);
         }
@@ -10807,7 +11319,7 @@ function createStyleUI(cfg) {
           const card = document.createElement('div');
           card.className = 'qusa-rofl-card' + (cfg.themeId === t.id ? ' active' : '');
           card.innerHTML = `
-            <div class="qusa-rofl-thumb" style="background-image:url('${t.bgUrl}'), ${t.fallbackGradient}"></div>
+            <div class="qusa-rofl-thumb" style="background-image:url('${resolveQusaThemeUrl(t.bgUrl)}'), ${t.fallbackGradient}"></div>
             <div class="qusa-rofl-meta">
               <div class="qusa-theme-name" style="color:${t.accent}">${t.name}</div>
               <div class="qusa-theme-desc">${t.desc}</div>
@@ -11454,6 +11966,8 @@ const PHRASE_PATTERNS = [
   [/^Hey\s+([^,!?]+),\s*what should we build today\??$/i, (_, name) => `Привет, ${name}, что создадим сегодня?`],
   [/^Hey\s+([^,!?]+),\s*what are we building today\??$/i, (_, name) => `Привет, ${name}, что будем делать сегодня?`],
   [/^Hey\s+([^,!?]+),\s*how can I help(?:\s+you)?\s*today\??$/i, (_, name) => `Привет, ${name}, чем помочь сегодня?`],
+  [/^Welcome back,\s*([^.!?\n]+?)\.\s*Where should we pick up\??$/i, (_, name) => `С возвращением, ${name}. С чего начнём?`],
+  [/^Where should we pick up\??$/i, () => 'С чего начнём?'],
   [/^Welcome back,\s*(.+?)!?$/i, (_, name) => `С возвращением, ${name}!`],
   [/^Good morning,\s*(.+?)!?$/i, (_, name) => `Доброе утро, ${name}!`],
   [/^Good afternoon,\s*(.+?)!?$/i, (_, name) => `Добрый день, ${name}!`],
@@ -11739,7 +12253,17 @@ function findModelMenuContainers() {
     if (inner.querySelectorAll('[data-qusa-orig-model]').length >= 4) return true;
     const txt = inner.textContent || '';
     const matches = txt.match(/\b(Gemini|Claude|GPT|DeepSeek|Argon|Carbon|Neon|Orchestrator|Sonnet|Opus|Flash)\b|Оркестратор|Неон/gi);
-    return Boolean(matches && matches.length >= 4);
+    let count = matches ? matches.length : 0;
+    if (count < 4) {
+      const liveCfg = loadConfig();
+      const renames = (liveCfg && liveCfg.modelRenames) || {};
+      const lowTxt = txt.toLowerCase();
+      for (const ren of Object.values(renames)) {
+        const cleanRen = String(ren || '').trim().toLowerCase();
+        if (cleanRen.length >= 2 && lowTxt.includes(cleanRen)) count++;
+      }
+    }
+    return count >= 4;
   };
   for (const el of candidates) {
     if (el.closest('#qusa-theme-modal, #qusa-custom-model-modal, #qusa-carbon-sub, #qusa-cm-effort-sub')) continue;
@@ -11771,19 +12295,45 @@ function findRealModelRows(menu) {
 
     const fullRowText = (row.textContent || '').trim();
     if (!fullRowText || fullRowText.length > 90) continue;
-    // Never treat View Usage / Effort levels / headers as model rows
-    if (/^(View Usage|Использование|Usage|Model|Модель|Low|Medium|High|Max|Низкий|Средний|Высокий|Макс\.?)$/i.test(fullRowText)) continue;
-    if (/\b(View Usage|Использование)\b/i.test(fullRowText)) continue;
+    // Never treat View Usage / Effort levels / Usage section headers ("Модели Gemini", "Модели Claude и GPT", etc.) as model rows!
+    if (/^(View Usage|Использование|Usage|Model|Модель|Low|Medium|High|Max|Низкий|Средний|Высокий|Макс\.?|Gemini Models|Модели Gemini|Claude and GPT models?|Модели Claude и GPT|Модели Claude|Google AI Pro|Google AI Ultra|Upgrade to AI Ultra|Перейти на AI Ultra|Higher limits on AI Ultra|Выше лимиты на AI Ultra)$/i.test(fullRowText)) {
+      row.removeAttribute('data-qusa-split-hidden');
+      row.removeAttribute('data-qusa-orig-model');
+      continue;
+    }
+    if (/\b(View Usage|Использование|Gemini Models|Модели Gemini|Claude and GPT|Модели Claude|Недельный лимит|Weekly limit|Лимит за 5ч|5h limit|Сброс через|Resets in)\b/i.test(fullRowText)) {
+      row.removeAttribute('data-qusa-split-hidden');
+      row.removeAttribute('data-qusa-orig-model');
+      continue;
+    }
+    // Never match anything inside a Usage flyout card!
+    const subHost = row.closest('[data-qusa-submenu-glass="1"]');
+    if (subHost && /(Недельный лимит|Weekly limit|Лимит за 5ч|5h limit|Сброс через|Resets in|Google AI Pro|Upgrade to AI Ultra)/i.test(subHost.textContent || '')) {
+      row.removeAttribute('data-qusa-split-hidden');
+      row.removeAttribute('data-qusa-orig-model');
+      continue;
+    }
 
-    let orig = row.getAttribute('data-qusa-orig-model');
+    const liveCfgForLookup = loadConfig();
+    let orig = resolveOriginalModelName(row.getAttribute('data-qusa-orig-model'), liveCfgForLookup);
     if (!orig) {
       const walker = document.createTreeWalker(row, NodeFilter.SHOW_TEXT);
       let n = walker.nextNode();
       while (n) {
         const t = (n.nodeValue || '').trim();
-        if (t && t.length >= 3 && t.length <= 64 && !NOT_MODEL_TEXT_RE.test(t) && MODEL_NAME_RE.test(t)) {
-          orig = t;
-          break;
+        if (t && t.length >= 2 && t.length <= 64 && !NOT_MODEL_TEXT_RE.test(t)) {
+          // Reverse-lookup renamed model titles FIRST (BEFORE MODEL_NAME_RE!)
+          // Otherwise aliases like "Qwen 3.8 MAX" (for Gemini 4 Carbon) or "Alisa GPT" (for Gemini 4 Neon)
+          // match MODEL_NAME_RE ("Qwen"/"GPT") and lose their Gemini family!
+          const rev = reverseLookupRenamedModel(t, liveCfgForLookup);
+          if (rev) {
+            orig = rev;
+            break;
+          }
+          if (MODEL_NAME_RE.test(t)) {
+            orig = t;
+            break;
+          }
         }
         n = walker.nextNode();
       }
@@ -11803,11 +12353,12 @@ function findRealModelRows(menu) {
 
     item.row.setAttribute('data-qusa-orig-model', item.orig);
     if (!item.row.querySelector('[data-qusa-model-title]')) {
+      const liveCfgTitle = loadConfig();
       const walker = document.createTreeWalker(item.row, NodeFilter.SHOW_TEXT);
       let n = walker.nextNode();
       while (n) {
         const t = (n.nodeValue || '').trim();
-        if (t && MODEL_NAME_RE.test(t) && n.parentElement) {
+        if (t && (reverseLookupRenamedModel(t, liveCfgTitle) || MODEL_NAME_RE.test(t)) && n.parentElement) {
           n.parentElement.setAttribute('data-qusa-model-title', item.orig);
           break;
         }
@@ -12045,9 +12596,11 @@ function activateRealModelRow(row, mainMenu, preferredEffort, onDone) {
   const hasSub = isSubmenuModelRow(row);
   if (!hasSub) {
     dispatchRealClick(row);
-    setTimeout(() => {
-      if (onDone) onDone(true);
-    }, 90);
+    requestAnimationFrame(() => {
+      setTimeout(() => {
+        if (onDone) onDone(true);
+      }, 16);
+    });
     return;
   }
 
@@ -12071,7 +12624,14 @@ function activateRealModelRow(row, mainMenu, preferredEffort, onDone) {
   } catch {}
 
   let tries = 0;
+  let finished = false;
+  const finishOnce = (ok) => {
+    if (finished) return;
+    finished = true;
+    if (onDone) onDone(ok);
+  };
   const pollSub = () => {
+    if (finished) return;
     tries++;
     const curFlyouts = findNativeEffortFlyoutCards();
     for (const f of curFlyouts) {
@@ -12079,7 +12639,7 @@ function activateRealModelRow(row, mainMenu, preferredEffort, onDone) {
     }
     const isNowOpen = row.getAttribute('data-state') === 'open' || row.getAttribute('aria-expanded') === 'true';
     const hasFreshFlyout = curFlyouts.some((f) => !prevFlyouts.has(f));
-    const canAcceptFlyout = curFlyouts.length > 0 && (prevFlyouts.size === 0 || rowAlreadyOpen || isNowOpen || hasFreshFlyout || tries >= 4);
+    const canAcceptFlyout = curFlyouts.length > 0 && (prevFlyouts.size === 0 || rowAlreadyOpen || isNowOpen || hasFreshFlyout || tries >= 3);
 
     if (canAcceptFlyout) {
       const effItem = findEffortMenuItem(preferredEffort, mainMenu);
@@ -12089,25 +12649,25 @@ function activateRealModelRow(row, mainMenu, preferredEffort, onDone) {
         try {
           effItem.dispatchEvent(new KeyboardEvent('keydown', { key: 'Enter', code: 'Enter', keyCode: 13, which: 13, bubbles: true, cancelable: true }));
         } catch {}
-        setTimeout(() => {
-          if (onDone) onDone(true);
-        }, 95);
+        requestAnimationFrame(() => {
+          setTimeout(() => finishOnce(true), 24);
+        });
         return;
       }
     }
-    if (tries === 3) {
+    if (tries === 2) {
       // Fallback: some builds open submenu on click
       dispatchRealClick(row);
     }
-    if (tries < 10) {
-      setTimeout(pollSub, 35);
+    if (tries < 16) {
+      setTimeout(pollSub, 16);
     } else {
       // Maybe row already selected and closed menu
       const stillOpen = findModelMenuContainers().length > 0;
-      if (onDone) onDone(!stillOpen);
+      finishOnce(!stillOpen);
     }
   };
-  setTimeout(pollSub, 45);
+  requestAnimationFrame(pollSub);
 }
 
 function switchRealModelSilently(targetOrig, cfg, preferredEffort, forceEffort) {
@@ -12133,13 +12693,22 @@ function switchRealModelSilently(targetOrig, cfg, preferredEffort, forceEffort) 
       document.head.appendChild(hideSt);
     }
 
+    let cleaned = false;
+    let safetyTimer = null;
     const cleanup = (ok) => {
+      if (cleaned) return;
+      cleaned = true;
+      if (safetyTimer) { clearTimeout(safetyTimer); safetyTimer = null; }
       try { hideSt.remove(); } catch {}
       if (document.body) document.body.removeAttribute('data-qusa-silent-selecting');
       isSelectingCustomBase = false;
       syncNativeEffortSubmenuSuppression(loadConfig());
       resolve(ok);
     };
+    safetyTimer = setTimeout(() => {
+      try { document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true })); } catch {}
+      cleanup(false);
+    }, 1500);
 
     if (document.body) document.body.setAttribute('data-qusa-silent-selecting', '1');
     document.querySelectorAll('[data-qusa-native-effort-sub="1"]').forEach((el) => el.removeAttribute('data-qusa-native-effort-sub'));
@@ -12148,6 +12717,7 @@ function switchRealModelSilently(targetOrig, cfg, preferredEffort, forceEffort) 
 
     let attempts = 0;
     const pollMenu = () => {
+      if (cleaned) return;
       attempts++;
       const menus = findModelMenuContainers();
       if (menus.length > 0) {
@@ -12169,38 +12739,119 @@ function switchRealModelSilently(targetOrig, cfg, preferredEffort, forceEffort) 
               cfg.autoLastChosenOrig = match.orig;
               saveConfig(cfg);
               window.__qusaForcedEffortAt = 0;
+              window.__qusaForcedEffortModel = '';
               syncActiveCustomLabel(cfg);
             }
-            setTimeout(() => cleanup(ok), 45);
+            setTimeout(() => cleanup(ok), 16);
           }, true);
           return;
         }
       }
-      if (attempts < 12) {
-        setTimeout(pollMenu, 40);
+      if (attempts < 18) {
+        setTimeout(pollMenu, 16);
       } else {
         document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
         cleanup(false);
       }
     };
-    setTimeout(pollMenu, 45);
+    requestAnimationFrame(pollMenu);
   });
 }
 
-function syncActiveCustomLabel(cfg) {
+function applyOptimisticModelTrigger(orig, effortLabel, cfg) {
+  const cleanOrig = String(orig || '').trim();
+  const cleanEff = String(effortLabel || '').trim();
+  if (cleanOrig || cleanEff) {
+    window.__qusaOptimisticModelLock = {
+      orig: cleanOrig,
+      effortLabel: cleanEff,
+      until: Date.now() + 900,
+    };
+  }
+  const composer = findComposerCard();
+  const fastTrig = findModelTriggerButton(composer);
+  const targets = new Set(document.querySelectorAll('[data-qusa-trigger-orig]'));
+  if (fastTrig) targets.add(fastTrig);
+  const activeCm = getActiveCustomModel(cfg);
+  for (const btn of targets) {
+    if (!btn || !btn.isConnected) continue;
+    const effOrig = cleanOrig || btn.getAttribute('data-qusa-trigger-orig') || '';
+    if (effOrig) btn.setAttribute('data-qusa-trigger-orig', effOrig);
+    const span = btn.querySelector('[data-qusa-trigger-span]') || btn;
+    const walker = document.createTreeWalker(span, NodeFilter.SHOW_TEXT);
+    const tn = walker.nextNode();
+    if (tn && effOrig) {
+      const desired = activeCm ? activeCm.name : getDisplayModelName(effOrig, cfg);
+      const curRaw = tn.nodeValue || '';
+      const leadWs = (curRaw.match(/^\s*/) || [''])[0];
+      const trailWs = (curRaw.match(/\s*$/) || [''])[0];
+      if (curRaw.trim() !== desired) tn.nodeValue = leadWs + desired + trailWs;
+    }
+    if (cleanEff) {
+      const effEl = btn.querySelector('[data-qusa-effort-node="1"]');
+      if (effEl) {
+        if (effEl.textContent !== cleanEff) effEl.textContent = cleanEff;
+      } else {
+        const bw = document.createTreeWalker(btn, NodeFilter.SHOW_TEXT);
+        let bn = bw.nextNode();
+        while (bn) {
+          if (bn !== tn) {
+            const bRaw = bn.nodeValue || '';
+            const bVal = bRaw.trim();
+            if (/^(Minimal|Low|Medium|High|XHigh|Extra(?:\s+High)?|Max|Минимальный|Низкий|Средний|Высокий|Экстра|Макс\.?)$/i.test(bVal)) {
+              if (bn.parentElement && bn.parentElement !== btn && bn.parentElement !== span) {
+                bn.parentElement.setAttribute('data-qusa-effort-node', '1');
+              }
+              if (bVal !== cleanEff) bn.nodeValue = bRaw.replace(bVal, cleanEff);
+              break;
+            }
+          }
+          bn = bw.nextNode();
+        }
+      }
+    }
+    if (effOrig) applyIconToContainer(btn, effOrig, cfg);
+  }
+}
+
+let __qusaLastFullLabelScanAt = 0;
+
+function syncActiveCustomLabel(cfg, forceFullScan) {
   if (cfg && cfg.autoModelEnabled) {
     cfg.autoModelEnabled = false;
     saveConfig(cfg);
   }
   const activeCm = getActiveCustomModel(cfg);
-  const buttons = document.querySelectorAll('button, [role="button"]');
+  const nowTs = Date.now();
+  const optLock = window.__qusaOptimisticModelLock && window.__qusaOptimisticModelLock.until > nowTs
+    ? window.__qusaOptimisticModelLock
+    : null;
+
+  // Fast-path: operate on already-tagged trigger buttons or composer trigger (1 element!) instead of scanning every button on the page on every rAF!
+  let buttons = null;
+  if (!forceFullScan) {
+    const tagged = [...document.querySelectorAll('[data-qusa-trigger-orig]')].filter((b) => b.isConnected);
+    if (tagged.length > 0 && nowTs - __qusaLastFullLabelScanAt < 1600) {
+      buttons = tagged;
+    } else if (tagged.length === 0) {
+      const compTrig = findModelTriggerButton(findComposerCard());
+      if (compTrig && compTrig.isConnected) buttons = [compTrig];
+    }
+  }
+  if (!buttons) {
+    __qusaLastFullLabelScanAt = nowTs;
+    buttons = document.querySelectorAll('button, [role="button"]');
+  }
+
   for (const btn of buttons) {
     if (btn.closest('#qusa-theme-modal, #qusa-custom-model-modal, #qusa-win-controls, [role="menu"], [role="listbox"], .qusa-native-custom-model')) continue;
-    const rect = btn.getBoundingClientRect();
-    if (rect.width === 0 || rect.height === 0) continue;
+    let orig = resolveOriginalModelName(btn.getAttribute('data-qusa-trigger-orig'), cfg);
+    if (!orig) {
+      const rect = btn.getBoundingClientRect();
+      if (rect.width === 0 || rect.height === 0) continue;
+    }
 
     // Detect if Antigravity natively changed the model text inside the button (e.g. via Effort submenu or switching chats!)
-    let orig = btn.getAttribute('data-qusa-trigger-orig');
     const txt = (btn.textContent || '').trim();
     if (orig && !activeCm) {
       const span = btn.querySelector('[data-qusa-trigger-span]') || btn;
@@ -12208,11 +12859,19 @@ function syncActiveCustomLabel(cfg) {
       const tn = walker.nextNode();
       const curVal = tn ? (tn.nodeValue || '').trim() : '';
       const expectedRenamed = getDisplayModelName(orig, cfg);
-      if (curVal && curVal !== expectedRenamed && curVal !== orig && MODEL_NAME_RE.test(curVal)) {
-        // React updated the underlying model to a new real model -> adopt it as the new orig!
-        orig = curVal;
-        btn.setAttribute('data-qusa-trigger-orig', orig);
-        if (span && span !== btn) span.setAttribute('data-qusa-trigger-span', orig);
+      const curResolved = resolveOriginalModelName(curVal, cfg);
+      if (curVal && curVal !== expectedRenamed && curVal !== orig && curResolved !== orig && MODEL_NAME_RE.test(curResolved)) {
+        if (optLock && optLock.orig && curResolved.toLowerCase() !== optLock.orig.toLowerCase()) {
+          // Keep optimistic model name while Radix async selection is still committing
+        } else {
+          // React updated the underlying model to a new real model -> adopt it as the new orig!
+          orig = curResolved;
+          btn.setAttribute('data-qusa-trigger-orig', orig);
+          if (span && span !== btn) span.setAttribute('data-qusa-trigger-span', orig);
+          if (optLock && optLock.orig && curResolved.toLowerCase() === optLock.orig.toLowerCase()) {
+            window.__qusaOptimisticModelLock = null;
+          }
+        }
       }
     }
     if (!orig && txt.length <= 64 && !btn.closest('.prose')) {
@@ -12220,24 +12879,19 @@ function syncActiveCustomLabel(cfg) {
       let n = walker.nextNode();
       while (n) {
         const tv = (n.nodeValue || '').trim();
+        // Reverse-lookup FIRST so renamed aliases like "Alisa GPT" / "Qwen 3.8 MAX" resolve back to Gemini!
+        const rev = reverseLookupRenamedModel(tv, cfg);
+        if (rev) {
+          orig = rev;
+          btn.setAttribute('data-qusa-trigger-orig', orig);
+          if (n.parentElement) n.parentElement.setAttribute('data-qusa-trigger-span', orig);
+          break;
+        }
         if (tv && MODEL_NAME_RE.test(tv) && tv.length <= 64) {
           orig = tv;
           btn.setAttribute('data-qusa-trigger-orig', orig);
           if (n.parentElement) n.parentElement.setAttribute('data-qusa-trigger-span', orig);
           break;
-        }
-        // Reverse-lookup if button text was already renamed (e.g. "Alisa GPT") before orig attribute was attached!
-        if (tv && cfg && cfg.modelRenames) {
-          const tvLow = tv.toLowerCase();
-          for (const [origKey, renamedVal] of Object.entries(cfg.modelRenames)) {
-            if (renamedVal && renamedVal.trim().toLowerCase() === tvLow) {
-              orig = origKey.trim();
-              btn.setAttribute('data-qusa-trigger-orig', orig);
-              if (n.parentElement) n.parentElement.setAttribute('data-qusa-trigger-span', orig);
-              break;
-            }
-          }
-          if (orig) break;
         }
         n = walker.nextNode();
       }
@@ -12264,7 +12918,7 @@ function syncActiveCustomLabel(cfg) {
           const bRaw = bn.nodeValue || '';
           const bVal = bRaw.trim();
           const bParent = bn.parentElement;
-          const isEffNode = /^(Minimal|Low|Medium|High|Extra(?:\s+High)?|Max|Минимальный|Низкий|Средний|Высокий|Экстра|Макс\.?)$/i.test(bVal) || (bParent && bParent.getAttribute('data-qusa-effort-node') === '1');
+          const isEffNode = /^(Minimal|Low|Medium|High|XHigh|Extra(?:\s+High)?|Max|Минимальный|Низкий|Средний|Высокий|Экстра|Макс\.?)$/i.test(bVal) || (bParent && bParent.getAttribute('data-qusa-effort-node') === '1');
           if (isEffNode && bParent) {
             if (bParent !== btn && bParent !== span) {
               bParent.setAttribute('data-qusa-effort-node', '1');
@@ -12283,8 +12937,10 @@ function syncActiveCustomLabel(cfg) {
               }
             } else {
               bParent.removeAttribute('data-qusa-hidden-effort');
-              // Immediately mirror the user's chosen Claude reasoning slider level on the trigger button while menu is open!
-              const pendEff = window.__qusaPendingEffortCommit && window.__qusaPendingEffortCommit.effortRu;
+              // Immediately mirror the user's chosen Claude reasoning slider level or optimistic commit on the trigger button!
+              const pendEff = (window.__qusaPendingEffortCommit && window.__qusaPendingEffortCommit.effortRu)
+                || (optLock && optLock.effortLabel)
+                || '';
               if (pendEff && bVal !== pendEff) {
                 bn.nodeValue = bRaw.replace(bVal, pendEff);
               }
@@ -12322,14 +12978,16 @@ function syncModelDropdowns(cfg) {
             saveConfig(cfg);
           }
           const pickedOrig = window.__qusaLastHoveredModelOrig;
-          setTimeout(() => {
+          const applyPicked = () => {
             if (pickedOrig && findModelMenuContainers().length === 0) {
               document.querySelectorAll('[data-qusa-trigger-orig]').forEach((el) => {
                 el.setAttribute('data-qusa-trigger-orig', pickedOrig);
               });
             }
             syncActiveCustomLabel(cfg);
-          }, 110);
+          };
+          requestAnimationFrame(applyPicked);
+          setTimeout(applyPicked, 75);
         }
       }
     }, true);
@@ -12339,7 +12997,7 @@ function syncModelDropdowns(cfg) {
   if (!window.__qusaWindowHoverBlockBound) {
     window.__qusaWindowHoverBlockBound = true;
     const blockNativeHover = (ev) => {
-      if (isSelectingCustomBase || !ev.isTrusted) return;
+      if (isSelectingCustomBase || window.__qusaProbingEffort || !ev.isTrusted) return;
       const curCfg = loadConfig();
       if (!curCfg || !curCfg.claudeEffortBar) return;
       const t = ev.target;
@@ -12374,18 +13032,19 @@ function syncModelDropdowns(cfg) {
     const sesub = document.getElementById('qusa-split-effort-sub');
     if (sesub) sesub.style.display = 'none';
     syncNativeEffortSubmenuSuppression(cfg);
-    // If user adjusted the Claude reasoning slider while menu was open and just closed the menu -> commit the real effort silently now!
+    // If user adjusted the Claude reasoning slider while menu was open and just closed the menu -> commit the real effort immediately on next frame!
     if (window.__qusaPendingEffortCommit && !isSelectingCustomBase && !window.__qusaCommittingPendingEffort) {
       const pend = window.__qusaPendingEffortCommit;
       window.__qusaPendingEffortCommit = null;
       if (pend.orig && pend.effortEn) {
         window.__qusaCommittingPendingEffort = true;
-        setTimeout(() => {
+        applyOptimisticModelTrigger(pend.orig, pend.effortRu || '', cfg);
+        requestAnimationFrame(() => {
           switchRealModelSilently(pend.orig, cfg, pend.effortEn, true).finally(() => {
             window.__qusaCommittingPendingEffort = false;
             syncActiveCustomLabel(cfg);
           });
-        }, 110);
+        });
       }
     }
   }
@@ -12425,23 +13084,55 @@ function syncModelDropdowns(cfg) {
         row.removeAttribute('data-qusa-orchestrator');
       }
 
-      // Tag native checkmark SVGs AND trailing chevron SVGs (so Claude effort mode hides ALL chevrons on LLM rows, NEVER on Orchestrator!)
+      // Tag native checkmark SVGs AND trailing chevron SVGs/spans (so Claude effort mode hides ALL chevrons on LLM rows, NEVER on Orchestrator!)
       const rRect = row.getBoundingClientRect();
+      const rowHasPopup = row.getAttribute('aria-haspopup') === 'menu' || row.getAttribute('aria-haspopup') === 'listbox';
+      const rowIsSelected = row.getAttribute('aria-checked') === 'true' || row.getAttribute('aria-selected') === 'true' || row.getAttribute('data-state') === 'checked';
+      const rightSideNonCheckSvgs = [];
       row.querySelectorAll('svg').forEach((sv) => {
+        if (sv.closest('.qusa-custom-model-icon')) return;
+        sv.removeAttribute('data-qusa-chevron');
+        sv.removeAttribute('data-qusa-native-check');
         const sr = sv.getBoundingClientRect();
-        const html = (sv.innerHTML || '') + ' ' + (sv.getAttribute('class') || '');
+        const html = (sv.innerHTML || '') + ' ' + (sv.getAttribute('class') || '') + ' ' + (sv.getAttribute('data-lucide') || '');
         const isInfoCircle = /<circle|M12\s*16|12\.01|info/i.test(html);
-        const isExplicitCheck = /lucide-check|M20\s*6|m5\s*12|M5\s*12|points="20\s*6/i.test(html);
-        const isChevronRight = /chevron|m9\s*18|M9\s*18|M9\s*6|9\s+18\s+15\s+12|9\s+6\s+15\s+12|6\s+9\s+12/i.test(html);
-        const isFarRight = rRect.width > 80 && sr.width > 0 && sr.right >= rRect.right - 36 && !isInfoCircle;
+        const isExplicitCheck = /lucide-check|M20\s*6|m5\s*12|M5\s*12|M5\s*13|points="20\s*6|points="4\s*12/i.test(html);
+        const isChevronRight = /chevron|caret|arrow-right|m9\s*18|M9\s*18|M9\s*6|m9\s*6|9\s+18\s+15\s+12|9\s+6\s+15\s+12|6\s+9\s+12|m6\s*17|M8\.25\s*4\.5|M10\s*6|M6\s*4|M7\s*4|M5\s*3|M9\s*5/i.test(html);
+        const isRightHalf = rRect.width > 60 && sr.width > 0 && sr.left >= rRect.left + rRect.width * 0.52 && !isInfoCircle;
         if (isExplicitCheck) {
           sv.setAttribute('data-qusa-native-check', '1');
-        } else if (!isOrch && (isChevronRight || (isFarRight && !isExplicitCheck && sr.right >= rRect.right - 26))) {
+        } else if (!isOrch && isChevronRight) {
           sv.setAttribute('data-qusa-chevron', '1');
-        } else if (isFarRight && !isChevronRight) {
-          sv.setAttribute('data-qusa-native-check', '1');
+        } else if (isRightHalf) {
+          rightSideNonCheckSvgs.push({ sv, right: sr.right });
         }
       });
+      if (rightSideNonCheckSvgs.length > 0) {
+        rightSideNonCheckSvgs.sort((a, b) => a.right - b.right);
+        if (!isOrch) {
+          // Rightmost non-check SVG on any LLM row (or any right SVG on a submenu row) is ALWAYS the effort chevron!
+          const rightmost = rightSideNonCheckSvgs[rightSideNonCheckSvgs.length - 1];
+          if (rowHasPopup || !rowIsSelected || rightSideNonCheckSvgs.length >= 2 || rightmost.right >= rRect.right - 34) {
+            rightmost.sv.setAttribute('data-qusa-chevron', '1');
+            for (let i = 0; i < rightSideNonCheckSvgs.length - 1; i++) {
+              rightSideNonCheckSvgs[i].sv.setAttribute('data-qusa-native-check', '1');
+            }
+          } else {
+            rightmost.sv.setAttribute('data-qusa-native-check', '1');
+          }
+        } else {
+          rightSideNonCheckSvgs[0].sv.setAttribute('data-qusa-native-check', '1');
+        }
+      }
+      if (!isOrch) {
+        row.querySelectorAll('span, div').forEach((sp) => {
+          if (sp.children.length > 0) return;
+          const st = (sp.textContent || '').trim();
+          if (/^[›>▸❯→]$/.test(st)) {
+            sp.setAttribute('data-qusa-chevron', '1');
+          }
+        });
+      }
 
       // Apply custom model icon (or restore original)
       applyIconToContainer(row, orig, cfg);
@@ -12462,7 +13153,7 @@ function syncModelDropdowns(cfg) {
         const blockSubHover = (ev) => {
           if (row.getAttribute('data-qusa-orchestrator') === '1') return;
           const liveCfg = loadConfig();
-          if (liveCfg && liveCfg.claudeEffortBar && !isSelectingCustomBase && ev.isTrusted) {
+          if (liveCfg && liveCfg.claudeEffortBar && !isSelectingCustomBase && !window.__qusaProbingEffort && ev.isTrusted) {
             ev.stopImmediatePropagation();
           }
         };
@@ -12486,6 +13177,9 @@ function syncModelDropdowns(cfg) {
           }
         });
         row.addEventListener('click', (ev) => {
+          if (window.__qusaProbingEffort && typeof window.__qusaCancelEffortProbe === 'function') {
+            window.__qusaCancelEffortProbe();
+          }
           if (isSelectingCustomBase) return;
           if (row.getAttribute('data-qusa-orchestrator') === '1') return;
           if (row.getAttribute('data-qusa-carbon') === '1') return;
@@ -12504,18 +13198,23 @@ function syncModelDropdowns(cfg) {
             const targetLevels = getEffortLevelsForModel(orig, row);
             const barLvlEl = document.querySelector('#qusa-claude-effort-bar .qusa-ceb-level');
             const barEntry = barLvlEl ? normalizeEffortEntry(barLvlEl.textContent || '') : null;
-            let chosenEff = 'High';
+            let chosenEntry = null;
             if (targetLevels.length > 0) {
               if (barEntry) {
-                const exact = targetLevels.find((l) => l.key === barEntry.key);
-                chosenEff = exact ? exact.en : targetLevels[targetLevels.length - 1].en;
-              } else if (typeof window.__qusaForcedEffortIdx === 'number' && Date.now() - (window.__qusaForcedEffortAt || 0) < 12000) {
-                chosenEff = (targetLevels[Math.min(targetLevels.length - 1, Math.max(0, window.__qusaForcedEffortIdx))] || targetLevels[0]).en;
+                chosenEntry = targetLevels.find((l) => l.key === barEntry.key) || targetLevels[targetLevels.length - 1];
+              } else if (typeof window.__qusaForcedEffortIdx === 'number' && Date.now() - (window.__qusaForcedEffortAt || 0) < 4000) {
+                chosenEntry = targetLevels[Math.min(targetLevels.length - 1, Math.max(0, window.__qusaForcedEffortIdx))] || targetLevels[0];
               } else {
                 const actInfo = getCurrentActiveModelAndEffort(realRows, liveCfg);
-                chosenEff = (targetLevels[Math.min(targetLevels.length - 1, Math.max(0, actInfo.idx))] || targetLevels[0]).en;
+                chosenEntry = targetLevels[Math.min(targetLevels.length - 1, Math.max(0, actInfo.idx))] || targetLevels[0];
               }
             }
+            const chosenEff = (chosenEntry && chosenEntry.en) || 'High';
+            const chosenEffLabel = (chosenEntry && chosenEntry.label) || '';
+            // Instant 0ms visual feedback on the composer button before Radix async selection finishes!
+            window.__qusaForcedEffortAt = 0;
+            window.__qusaForcedEffortModel = '';
+            applyOptimisticModelTrigger(orig, chosenEffLabel, liveCfg);
             const finishNormalSelect = (ok) => {
               if (ok) {
                 document.querySelectorAll('[data-qusa-trigger-orig]').forEach((el) => {
@@ -12542,6 +13241,19 @@ function syncModelDropdowns(cfg) {
           const rowTxt = (row.textContent || '');
           const rowEffMatch = rowTxt.match(/\b(Minimal|Low|Medium|High|XHigh|Extra(?:\s*High)?|Max)\b|(Минимальный|Низкий|Средний|Высокий|Экстра|Макс\.?)/i);
           const rowPreferredEffort = rowEffMatch ? rowEffMatch[0] : 'High';
+          window.__qusaForcedEffortAt = 0;
+          window.__qusaForcedEffortModel = '';
+          if (!isSubmenuModelRow(row)) {
+            applyOptimisticModelTrigger(orig, rowEffMatch ? rowEffMatch[0] : '', liveCfg);
+          }
+          requestAnimationFrame(() => {
+            if (findModelMenuContainers().length === 0) {
+              document.querySelectorAll('[data-qusa-trigger-orig]').forEach((el) => {
+                el.setAttribute('data-qusa-trigger-orig', orig);
+              });
+              syncActiveCustomLabel(liveCfg);
+            }
+          });
           setTimeout(() => {
             if (findModelMenuContainers().length === 0) {
               document.querySelectorAll('[data-qusa-trigger-orig]').forEach((el) => {
@@ -12549,6 +13261,7 @@ function syncModelDropdowns(cfg) {
               });
               syncActiveCustomLabel(liveCfg);
             } else if (isSubmenuModelRow(row)) {
+              applyOptimisticModelTrigger(orig, rowPreferredEffort, liveCfg);
               activateRowSilentlyWithoutFlash(row, menu, rowPreferredEffort, false, (ok) => {
                 if (ok && findModelMenuContainers().length === 0) {
                   document.querySelectorAll('[data-qusa-trigger-orig]').forEach((el) => {
@@ -12558,7 +13271,7 @@ function syncModelDropdowns(cfg) {
                 syncActiveCustomLabel(liveCfg);
               });
             }
-          }, 115);
+          }, 32);
         }, true);
       }
     }
@@ -12609,6 +13322,7 @@ function syncModelDropdowns(cfg) {
       const targetLower = (cm.baseModel || '').trim().toLowerCase();
       const matchRow = realRows.find((r) => r.orig.toLowerCase() === targetLower)
         || realRows.find((r) => r.orig.toLowerCase().includes(targetLower) || targetLower.includes(r.orig.toLowerCase()));
+      applyOptimisticModelTrigger((matchRow && matchRow.orig) || cm.baseModel || '', cm.effort !== undefined ? cm.effort : 'Средний', cfg);
       if (matchRow) {
         isSelectingCustomBase = true;
         activateRealModelRow(matchRow.row, menu, cm.effort || 'Medium', () => {
@@ -12618,10 +13332,11 @@ function syncModelDropdowns(cfg) {
           document.querySelectorAll('[data-qusa-trigger-orig]').forEach((el) => {
             el.setAttribute('data-qusa-trigger-orig', matchRow.orig);
           });
+          requestAnimationFrame(() => syncActiveCustomLabel(cfg));
           setTimeout(() => {
             isSelectingCustomBase = false;
             syncActiveCustomLabel(cfg);
-          }, 90);
+          }, 20);
         });
       } else {
         document.dispatchEvent(new KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
@@ -13097,43 +13812,60 @@ function unlockCarbonInModelMenu(menu, realRows, cfg) {
   }
 }
 
+function applyModelVisualsInRoot(root, cfg) {
+  if (!root) return;
+  const hasRenames = Boolean(
+    (cfg && cfg.modelRenames && Object.keys(cfg.modelRenames).length > 0) ||
+    (cfg && cfg.epsteiniumMode)
+  );
+  if (!hasRenames && root !== document.body) return;
+  const patchTextNode = (node) => {
+    const parent = node.parentElement;
+    if (!parent || shouldSkipTranslation(parent)) return;
+    const val = node.nodeValue || '';
+    const trimmed = val.trim();
+
+    if (trimmed && !parent.closest('[data-qusa-trigger-orig], [data-qusa-orig-model]') && MODEL_NAME_RE.test(trimmed) && trimmed.length <= 64) {
+      let orig = parent.getAttribute('data-qusa-orig-text');
+      if (!orig) {
+        orig = trimmed;
+        parent.setAttribute('data-qusa-orig-text', orig);
+      }
+      const desired = getDisplayModelName(orig, cfg);
+      if (desired && desired !== trimmed) {
+        node.nodeValue = val.replace(trimmed, desired);
+      }
+    } else if (parent.getAttribute('data-qusa-orig-text')) {
+      const orig = parent.getAttribute('data-qusa-orig-text');
+      const desired = getDisplayModelName(orig, cfg);
+      if (desired && desired !== trimmed) {
+        node.nodeValue = desired;
+      }
+    }
+
+    if (cfg.epsteiniumMode && /Argon/i.test(node.nodeValue || '')) {
+      node.nodeValue = (node.nodeValue || '').replace(/Argon/gi, 'Epsteinium');
+    } else if (!cfg.epsteiniumMode && /Epsteinium/i.test(node.nodeValue || '')) {
+      node.nodeValue = (node.nodeValue || '').replace(/Epsteinium/gi, 'Argon');
+    }
+  };
+  if (root.nodeType === Node.TEXT_NODE) {
+    patchTextNode(root);
+    return;
+  }
+  const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+  let node = walker.nextNode();
+  while (node) {
+    patchTextNode(node);
+    node = walker.nextNode();
+  }
+}
+
 function applyModelVisuals(cfg) {
   syncModelDropdowns(cfg);
   syncActiveCustomLabel(cfg);
-
-  const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
-  let node = walker.currentNode;
-  while (node) {
-    const parent = node.parentElement;
-    if (parent && !shouldSkipTranslation(parent)) {
-      const val = node.nodeValue || '';
-      const trimmed = val.trim();
-
-      if (trimmed && !parent.closest('[data-qusa-trigger-orig], [data-qusa-orig-model]') && MODEL_NAME_RE.test(trimmed) && trimmed.length <= 64) {
-        let orig = parent.getAttribute('data-qusa-orig-text');
-        if (!orig) {
-          orig = trimmed;
-          parent.setAttribute('data-qusa-orig-text', orig);
-        }
-        const desired = getDisplayModelName(orig, cfg);
-        if (desired && desired !== trimmed) {
-          node.nodeValue = val.replace(trimmed, desired);
-        }
-      } else if (parent.getAttribute('data-qusa-orig-text')) {
-        const orig = parent.getAttribute('data-qusa-orig-text');
-        const desired = getDisplayModelName(orig, cfg);
-        if (desired && desired !== trimmed) {
-          node.nodeValue = desired;
-        }
-      }
-
-      if (cfg.epsteiniumMode && /Argon/i.test(node.nodeValue || '')) {
-        node.nodeValue = (node.nodeValue || '').replace(/Argon/gi, 'Epsteinium');
-      } else if (!cfg.epsteiniumMode && /Epsteinium/i.test(node.nodeValue || '')) {
-        node.nodeValue = (node.nodeValue || '').replace(/Epsteinium/gi, 'Argon');
-      }
-    }
-    node = walker.nextNode();
+  if (document.body) {
+    applyModelVisualsInRoot(document.body, cfg);
   }
 }
 
@@ -13663,12 +14395,76 @@ function parseRgb(bg) {
   return { r: Number(m[1]), g: Number(m[2]), b: Number(m[3]), a: m[4] !== undefined ? Number(m[4]) : 1 };
 }
 
-function makeLayoutTranslucent() {
+let __qusaLastLayoutPassAt = 0;
+
+function scrubDarkGradientsInRoot(root) {
+  if (!root || root.nodeType !== Node.ELEMENT_NODE) return;
+  if (root.getAttribute('data-qusa-skip') === '1' || (root.id && root.id.startsWith('qusa-'))) return;
+  if (root.closest && root.closest('[data-qusa-skip="1"], .prose, #qusa-music-app, #qusa-theme-modal, #qusa-pets-modal, #qusa-custom-model-modal, #qusa-newchat-board, #qusa-claude-effort-bar')) return;
+
+  const checkNode = (el) => {
+    if (!el || el.nodeType !== Node.ELEMENT_NODE) return;
+    if (el.getAttribute('data-qusa-fade-nuked') === '1' || el.getAttribute('data-qusa-skip') === '1') return;
+    if (el.id && el.id.startsWith('qusa-')) return;
+    if (el.matches && el.matches('button, a, [role="button"], [role="progressbar"], svg, img, canvas, video')) return;
+    const inlineBg = (el.style && (el.style.backgroundImage || el.style.background)) || '';
+    const cls = typeof el.className === 'string' ? el.className : '';
+    const maybeGrad = inlineBg.includes('gradient') || /gradient|linear-to-|from-|via-|to-|pointer-events-none/i.test(cls);
+    if (!maybeGrad) return;
+    const cs = getComputedStyle(el);
+    if (!cs.backgroundImage || !cs.backgroundImage.includes('gradient')) return;
+    const isDarkFade = cs.pointerEvents === 'none'
+      || (el.textContent || '').trim() === ''
+      || Boolean(el.querySelector && el.querySelector('[data-qusa-composer-box="1"], textarea, [contenteditable="true"]'))
+      || /rgba?\(\s*(?:[0-5]?\d)\s*,\s*(?:[0-5]?\d)\s*,\s*(?:[0-6]?\d)|#0|#1|#2|var\(--/i.test(cs.backgroundImage + ' ' + inlineBg);
+    if (isDarkFade) {
+      el.setAttribute('data-qusa-fade-nuked', '1');
+      el.style.setProperty('background-image', 'none', 'important');
+      el.style.setProperty('background-color', 'transparent', 'important');
+    }
+  };
+
+  checkNode(root);
+  const candidates = root.querySelectorAll
+    ? root.querySelectorAll('[style*="gradient"], [class*="gradient"], [class*="linear-to-"], [class*="pointer-events-none"], [class*="from-"], [class*="to-"]')
+    : [];
+  for (const el of candidates) checkNode(el);
+}
+
+function tagActivePopoversAndDialogs() {
+  const nodes = document.querySelectorAll('[role="dialog"], [role="alert"], [role="status"], [data-sonner-toast], [data-radix-toast-root]');
+  for (const el of nodes) {
+    if (el.id && el.id.startsWith('qusa-')) continue;
+    if (el.closest('[data-qusa-skip]')) continue;
+    if (el.matches('[role="dialog"]')) {
+      el.setAttribute('data-qusa-settings-frame', '1');
+      if (el.parentElement && el.parentElement !== document.body && el.parentElement.getAttribute('data-qusa-dialog-backdrop') !== '1') {
+        const pr = el.parentElement.getBoundingClientRect();
+        if (pr.width >= window.innerWidth * 0.95 && pr.height >= window.innerHeight * 0.95) {
+          el.parentElement.setAttribute('data-qusa-dialog-backdrop', '1');
+        }
+      }
+    } else if (!el.closest('[data-qusa-composer-box="1"], [data-qusa-toast-glass="1"]')) {
+      el.setAttribute('data-qusa-toast-glass', '1');
+    }
+  }
+}
+
+function makeLayoutTranslucent(force) {
+  const nowPass = performance.now();
+  if (!force && nowPass - __qusaLastLayoutPassAt < 450) return;
+  __qusaLastLayoutPassAt = nowPass;
   const els = document.querySelectorAll('div, main, section, aside, header, nav');
   for (const el of els) {
     if (el.id && el.id.startsWith('qusa-')) continue;
-    if (el.closest('[data-qusa-skip], #qusa-music-app, #qusa-music-capsule, #qusa-music-ctx, #qusa-music-modal, #qusa-music-toast, #qusa-theme-modal, #qusa-custom-model-modal, #qusa-pets-modal, #qusa-win-controls, #qusa-bg-layer, #qusa-music-island, #qusa-music-popover, #qusa-music-fullscreen, pre, code, [role="listbox"], [role="menu"], [data-radix-popper-content-wrapper], [data-qusa-popover-glass="1"], [data-testid*="drag"], .qusa-native-custom-model')) continue;
+    if (el.closest('[data-qusa-skip], .prose, #qusa-music-app, #qusa-music-capsule, #qusa-music-ctx, #qusa-music-modal, #qusa-music-toast, #qusa-theme-modal, #qusa-custom-model-modal, #qusa-pets-modal, #qusa-win-controls, #qusa-bg-layer, #qusa-music-island, #qusa-music-popover, #qusa-music-fullscreen, pre, code, [role="listbox"], [role="menu"], [data-radix-popper-content-wrapper], [data-qusa-popover-glass="1"], [data-testid*="drag"], .qusa-native-custom-model')) continue;
     if (el.matches('[role="listbox"], [role="menu"], [data-radix-popper-content-wrapper], [data-qusa-popover-glass="1"], [data-testid*="drag"]')) continue;
+
+    // Fast-skip already verified user message bubbles whose text hasn't changed (avoids Range.getBoundingClientRect thrashing!)
+    if (el.getAttribute('data-qusa-msg') === '1') {
+      const curLen = String((el.textContent || '').length);
+      if (el.getAttribute('data-qusa-msg-len') === curLen) continue;
+    }
 
     const rect = el.getBoundingClientRect();
     if (rect.width === 0 || rect.height === 0) continue;
@@ -13678,6 +14474,7 @@ function makeLayoutTranslucent() {
     const zVal = parseInt(cs.zIndex, 10) || 0;
     const radVal = parseFloat(cs.borderRadius) || 0;
     const bgParsed = parseRgb(cs.backgroundColor);
+    const elTxt = el.textContent || '';
 
     // Toast / alert / media error banners (e.g. "Invalid Media / Zip file size exceeds 20MB limit") -> Liquid Glass!
     if (
@@ -13691,8 +14488,8 @@ function makeLayoutTranslucent() {
         (
           bgParsed && bgParsed.a >= 0.72 && bgParsed.r <= 52 && bgParsed.g <= 52 && bgParsed.b <= 58 &&
           el.querySelector('button') &&
-          el.innerText &&
-          /(Invalid Media|Неподдерживаемый|exceeds\s+[\d.]+\s*[KMGT]?B|превышает лимит|File Too Large|Файл слишком большой|Attachment Error|Ошибка вложения|Upload Failed|Ошибка загрузки)/i.test(el.innerText)
+          elTxt &&
+          /(Invalid Media|Неподдерживаемый|exceeds\s+[\d.]+\s*[KMGT]?B|превышает лимит|File Too Large|Файл слишком большой|Attachment Error|Ошибка вложения|Upload Failed|Ошибка загрузки)/i.test(elTxt)
         )
       )
     ) {
@@ -13707,7 +14504,7 @@ function makeLayoutTranslucent() {
       rect.height >= 40 && rect.height <= window.innerHeight * 0.85 &&
       !el.matches('[role="dialog"]') &&
       !el.closest('[data-qusa-composer-box="1"]') &&
-      (zVal >= 5 || (el.innerText && /\b(Использование|View Usage|Модели Gemini|Gemini Models|Недельный лимит|Лимит за 5ч|Сброс через)\b/i.test(el.innerText)))
+      (zVal >= 5 || (elTxt && /\b(Использование|View Usage|Модели Gemini|Gemini Models|Недельный лимит|Лимит за 5ч|Сброс через)\b/i.test(elTxt)))
     ) {
       el.setAttribute('data-qusa-popover-glass', '1');
       continue;
@@ -13743,11 +14540,10 @@ function makeLayoutTranslucent() {
       rect.width >= 420 && rect.width <= window.innerWidth * 0.92 &&
       rect.height >= 340 && rect.height <= window.innerHeight * 0.92 &&
       rect.left > 20 && rect.top > 20 &&
-      parseFloat(cs.borderRadius) >= 10 &&
+      radVal >= 10 &&
       (cs.position === 'fixed' || cs.position === 'absolute')
     ) {
-      const txt = el.innerText || '';
-      if (/(Settings|Настройки|Appearance|Account|General|Основные|Аккаунт|Внешний вид)/i.test(txt)) {
+      if (/(Settings|Настройки|Appearance|Account|General|Основные|Аккаунт|Внешний вид)/i.test(elTxt)) {
         el.setAttribute('data-qusa-settings-frame', '1');
         continue;
       }
@@ -13758,7 +14554,7 @@ function makeLayoutTranslucent() {
       el.closest('[role="dialog"], [data-qusa-settings-frame="1"]') &&
       rect.height >= 24 && rect.height <= 48 &&
       rect.width >= 90 && rect.width <= 380 &&
-      parseFloat(cs.borderRadius) >= 10
+      radVal >= 10
     ) {
       const directBtns = [...el.children].filter((ch) => ch.tagName === 'BUTTON' || ch.getAttribute('role') === 'radio' || ch.getAttribute('role') === 'tab');
       if (directBtns.length >= 2 && directBtns.length <= 5) {
@@ -13779,7 +14575,7 @@ function makeLayoutTranslucent() {
       }
     }
 
-    if (rect.width >= 180 && rect.width <= 380 && rect.right > window.innerWidth - 60 && rect.top < 140 && el.innerText && (el.innerText.includes('Overview') || el.innerText.includes('Обзор')) && (el.innerText.includes('Subagents') || el.innerText.includes('Субагенты'))) {
+    if (rect.width >= 180 && rect.width <= 380 && rect.right > window.innerWidth - 60 && rect.top < 140 && elTxt && (elTxt.includes('Overview') || elTxt.includes('Обзор')) && (elTxt.includes('Subagents') || elTxt.includes('Субагенты'))) {
       el.setAttribute('data-qusa-overview', '1');
       continue;
     }
@@ -13793,8 +14589,7 @@ function makeLayoutTranslucent() {
       }
       const c = parseRgb(cs.backgroundColor);
       if (c && c.a > 0.65 && c.r < 45 && c.g < 45 && c.b < 55) {
-        const radius = parseFloat(cs.borderRadius) || 0;
-        const isPillBtn = el.matches('button, a, [role="button"]') && radius >= 12;
+        const isPillBtn = el.matches('button, a, [role="button"]') && radVal >= 12;
         if (!isPillBtn) {
           el.setAttribute('data-qusa-topbar-fix', '1');
           continue;
@@ -13802,10 +14597,15 @@ function makeLayoutTranslucent() {
       }
     }
 
-    if (rect.width >= 16 && rect.height >= 16 && (rect.height <= 140 || rect.width <= 120) && cs.backgroundImage && cs.backgroundImage.includes('gradient') && el.innerText.trim() === '') {
-      el.style.setProperty('background-image', 'none', 'important');
-      el.style.setProperty('background-color', 'transparent', 'important');
-      continue;
+    if (cs.backgroundImage && cs.backgroundImage.includes('gradient')) {
+      const isEmptyOrPassThrough = elTxt.trim() === '' || cs.pointerEvents === 'none';
+      const wrapsComposer = Boolean(el.querySelector('[data-qusa-composer-box="1"]'));
+      if (isEmptyOrPassThrough || wrapsComposer) {
+        el.setAttribute('data-qusa-fade-nuked', '1');
+        el.style.setProperty('background-image', 'none', 'important');
+        el.style.setProperty('background-color', 'transparent', 'important');
+        if (isEmptyOrPassThrough) continue;
+      }
     }
 
     // Style warning/conflict, Queued Messages ("Очередь сообщений") & Insufficient AI Credits banners above composer with Liquid Glass
@@ -13819,15 +14619,15 @@ function makeLayoutTranslucent() {
       rect.left >= 12 &&
       rect.width >= 240 &&
       rect.height >= 24 && rect.height <= 340 &&
-      el.innerText &&
-      isBannerText(el.innerText) &&
+      elTxt &&
+      isBannerText(elTxt) &&
       !el.querySelector('[data-qusa-banner-glass="1"]') &&
       !el.querySelector('[data-qusa-composer-box="1"], textarea, [contenteditable="true"]') &&
       !el.closest('[data-qusa-sidebar="1"], [role="dialog"], [data-qusa-settings-frame="1"]')
     ) {
       const hasInnerBanner = [...el.querySelectorAll('div')].some((ch) => {
         const cr = ch.getBoundingClientRect();
-        return cr.width >= 240 && cr.height >= 24 && isBannerText(ch.innerText || '');
+        return cr.width >= 240 && cr.height >= 24 && isBannerText(ch.textContent || '');
       });
       if (!hasInnerBanner) {
         el.setAttribute('data-qusa-banner-glass', '1');
@@ -13837,14 +14637,13 @@ function makeLayoutTranslucent() {
 
     // Style Antigravity Live voice/session panel ("Antigravity" + "Connecting..." + "End") with unified Liquid Glass
     const isLivePanelEl = (node) => {
-      if (!node || !node.innerText) return false;
-      const txt = node.innerText;
-      if (!/\bAntigravity\b/i.test(txt)) return false;
+      const txt = node ? (node.textContent || '') : '';
+      if (!txt || !/\bAntigravity\b/i.test(txt)) return false;
       const btns = node.querySelectorAll('button');
       if (btns.length < 2 || btns.length > 14) return false;
       let hasEndBtn = false;
       for (const b of btns) {
-        const bt = (b.innerText || b.textContent || '').trim();
+        const bt = (b.textContent || '').trim();
         const aria = (b.getAttribute('aria-label') || '').trim();
         if (/^(End|Завершить|Stop|Остановить|Disconnect|Отключить)$/i.test(bt) || /\b(end live|stop live|disconnect)\b/i.test(aria)) {
           hasEndBtn = true;
@@ -13870,7 +14669,7 @@ function makeLayoutTranslucent() {
       if (!hasInnerLive) {
         el.setAttribute('data-qusa-live-panel', '1');
         for (const b of el.querySelectorAll('button')) {
-          const bt = (b.innerText || b.textContent || '').trim();
+          const bt = (b.textContent || '').trim();
           const aria = (b.getAttribute('aria-label') || '').trim();
           if (/^(End|Завершить|Stop|Остановить|Disconnect|Отключить)$/i.test(bt) || /\b(end live|stop live|disconnect)\b/i.test(aria)) {
             b.setAttribute('data-qusa-live-end', '1');
@@ -13886,8 +14685,8 @@ function makeLayoutTranslucent() {
       rect.width >= 180 && rect.width <= 380 &&
       rect.height >= window.innerHeight * 0.65 &&
       !el.closest('[data-qusa-sidebar="1"], [role="dialog"], [data-qusa-settings-frame="1"]') &&
-      el.innerText &&
-      /(Новый чат|New Chat|New Conversation|Настройки|Settings|Проекты|Projects)/i.test(el.innerText)
+      elTxt &&
+      /(Новый чат|New Chat|New Conversation|Настройки|Settings|Проекты|Projects)/i.test(elTxt)
     ) {
       // Only tag the deepest full-height sidebar wrapper that actually holds the sidebar content
       const childFull = [...el.children].some((ch) => {
@@ -14085,11 +14884,13 @@ function makeLayoutTranslucent() {
       if (!target) return;
       if (target.closest('[data-qusa-skip], #qusa-music-app, #qusa-music-capsule, #qusa-music-ctx, #qusa-music-modal')) return;
       if (target.getAttribute('data-qusa-msg') === '1') {
+        target.setAttribute('data-qusa-msg-len', String((target.textContent || '').length));
         stripDarkOuterMsgShells(target);
         return;
       }
       if (target.parentElement && target.parentElement.closest('[data-qusa-msg="1"]')) return;
       target.setAttribute('data-qusa-msg', '1');
+      target.setAttribute('data-qusa-msg-len', String((target.textContent || '').length));
       const tCs = getComputedStyle(target);
       const padL = parseFloat(tCs.paddingLeft) || 0;
       const padT = parseFloat(tCs.paddingTop) || 0;
@@ -14139,7 +14940,9 @@ function makeLayoutTranslucent() {
       if (isAgentOrTurnContainer(el, existingTxt) || !hasTightBubbleGeometry(el, rect)) {
         el.removeAttribute('data-qusa-msg');
         el.removeAttribute('data-qusa-msg-pad');
+        el.removeAttribute('data-qusa-msg-len');
       } else {
+        el.setAttribute('data-qusa-msg-len', String((el.textContent || '').length));
         stripDarkOuterMsgShells(el);
         continue;
       }
@@ -14273,28 +15076,52 @@ function tagScrollToBottomButtons() {
   const btns = document.querySelectorAll('button, [role="button"]');
   for (const btn of btns) {
     if (btn.id && btn.id.startsWith('qusa-')) continue;
-    if (btn.closest('#qusa-theme-modal, #qusa-custom-model-modal, #qusa-pets-modal, #qusa-win-controls, #qusa-music-island, #qusa-music-popover, [data-qusa-sidebar="1"], [data-qusa-composer-box="1"], [role="dialog"], [role="menu"], header')) continue;
+    if (btn.closest('#qusa-theme-modal, #qusa-custom-model-modal, #qusa-pets-modal, #qusa-win-controls, #qusa-music-island, #qusa-music-popover, [data-qusa-sidebar="1"], [role="dialog"], [role="menu"], header')) continue;
+    const inComposer = Boolean(btn.closest('[data-qusa-composer-box="1"]'));
     const aria = (btn.getAttribute('aria-label') || '').toLowerCase();
     const title = (btn.getAttribute('title') || '').toLowerCase();
-    const isScrollLabel = /scroll\s*to\s*bottom|прокрутить\s*вниз|jump\s*to\s*bottom|bottom/i.test(aria + ' ' + title);
+    const isScrollLabel = /scroll\s*to\s*(bottom|top)|jump\s*to\s*(bottom|top)|back\s*to\s*top|scroll\s*(up|down)|прокрутить\s*(вниз|вверх)|наверх|вверх|вниз|bottom/i.test(aria + ' ' + title);
     const r = btn.getBoundingClientRect();
     if (r.width === 0 || r.height === 0) continue;
-    let isFloatingDownArrow = false;
-    if (
-      cRect &&
-      r.width >= 24 && r.width <= 52 &&
-      r.height >= 24 && r.height <= 52 &&
-      Math.abs(r.width - r.height) <= 10 &&
-      r.left >= cRect.left && r.right <= cRect.right &&
-      r.bottom <= cRect.top + 8 && r.top >= cRect.top - 96 &&
-      (btn.textContent || '').trim() === '' &&
-      btn.querySelector('svg')
-    ) {
+
+    const isIconCircleSize = r.width >= 24 && r.width <= 54 && r.height >= 24 && r.height <= 54 && Math.abs(r.width - r.height) <= 10 && (btn.textContent || '').trim() === '' && Boolean(btn.querySelector('svg'));
+    if (inComposer) {
+      // Style opaque black circular up-arrow button inside composer (Antigravity 2.40.0 idle/dark Send ↑ button) with Liquid Glass, leaving bright active Send buttons untouched!
+      if (!isIconCircleSize) continue;
+      const svg = btn.querySelector('svg');
+      const sHtml = svg ? ((svg.innerHTML || '') + ' ' + (svg.getAttribute('class') || '') + ' ' + (svg.getAttribute('data-lucide') || '')) : '';
+      const isUpArrowSvg = /arrow-up|m5\s*12\s*7-7|M5\s*12l7-7|M12\s*19V5|M12\s*5v14|M12\s*19\s*V5|M7\s*11l5-5|M4\s*12l1\.41|send|отправить|submit/i.test(sHtml + ' ' + aria + ' ' + title);
       const cs = getComputedStyle(btn);
       const rad = parseFloat(cs.borderRadius) || 0;
-      if (rad >= 12) isFloatingDownArrow = true;
+      const bg = parseRgb(cs.backgroundColor);
+      const isOpaqueDarkCircle = rad >= 12 && bg && bg.a >= 0.45 && bg.r <= 52 && bg.g <= 52 && bg.b <= 62;
+      if (isUpArrowSvg && isOpaqueDarkCircle) {
+        btn.setAttribute('data-qusa-scroll-btn', '1');
+      } else if (btn.getAttribute('data-qusa-scroll-btn') === '1' && bg && (bg.r > 90 || bg.g > 90 || bg.b > 90)) {
+        // Button turned bright white/accent (user typed text) -> restore active Send style!
+        btn.removeAttribute('data-qusa-scroll-btn');
+      }
+      continue;
     }
-    if (isScrollLabel || isFloatingDownArrow) {
+
+    let isFloatingArrow = false;
+    if (isIconCircleSize) {
+      const cs = getComputedStyle(btn);
+      const rad = parseFloat(cs.borderRadius) || 0;
+      if (rad >= 12) {
+        const nearComposer = cRect && r.left >= cRect.left - 36 && r.right <= cRect.right + 36 && r.bottom <= cRect.top + 16 && r.top >= cRect.top - 160;
+        const svg = btn.querySelector('svg');
+        const sHtml = svg ? ((svg.innerHTML || '') + ' ' + (svg.getAttribute('class') || '') + ' ' + (svg.getAttribute('data-lucide') || '')) : '';
+        const hasArrowSvg = /arrow-up|arrow-down|chevron-up|chevron-down|m5\s*12\s*7-7|M5\s*12l7-7|M12\s*19V5|M12\s*5v14|m19\s*12-7\s*7|M12\s*5l0\s*14|m18\s*15-6-6|m6\s*9\s*6\s*6/i.test(sHtml);
+        const bg = parseRgb(cs.backgroundColor);
+        const isDarkFloating = bg && bg.a >= 0.5 && bg.r <= 54 && bg.g <= 54 && bg.b <= 64 && r.left > 140;
+        const isOverlayPos = cs.position === 'fixed' || cs.position === 'absolute' || (btn.parentElement && ['fixed', 'absolute'].includes(getComputedStyle(btn.parentElement).position));
+        if (nearComposer || (hasArrowSvg && (isDarkFloating || isOverlayPos))) {
+          isFloatingArrow = true;
+        }
+      }
+    }
+    if (isScrollLabel || isFloatingArrow) {
       btn.setAttribute('data-qusa-scroll-btn', '1');
     }
   }
@@ -14872,6 +15699,12 @@ const QUSA_PET_PALETTE = {
   f: '#c26345',
   F: '#a84f34',
   j: '#ffb3a7',
+  K: '#8aa4ff',
+  C: '#637eff',
+  B: '#485fe0',
+  D: '#3243b5',
+  V: '#151a36',
+  N: '#242d59',
 };
 
 const __qusaPetSpriteCache = Object.create(null);
@@ -15087,6 +15920,180 @@ function getQusaPetSpriteSheet(petId) {
       pet: [mkStand({ dy: 2, wideSquish: true }), mkStand({ dy: 2, wideSquish: true }), mkStand({ dy: 0, happy: true, armL: -1, armR: -1 }), mkStand({ dy: 1, wideSquish: true })],
       drag: [mkStand({ dy: -1, surprised: true, armL: -2, armR: -1, legPattern: 4, shadow: false }), mkStand({ dy: 0, surprised: true, armL: -1, armR: -2, legPattern: 5, shadow: false }), mkStand({ dy: -1, surprised: true, armL: -2, armR: -2, legPattern: 4, shadow: false }), mkStand({ dy: 0, surprised: true, armL: -1, armR: -1, legPattern: 5, shadow: false })],
       error: [0, 1, 2, 3].map((f) => { const g = mkStand({ dy: f % 2 === 0 ? 0 : -1, surprised: true, armL: -2, armR: -2 }); drawErrorBang(g, 22, 0, f); return g; }),
+    };
+  } else if (key === 'pixel-codex') {
+    const mkStand = ({ dy = 0, cursorOn = true, blink = false, lookDx = 0, armL = 0, armR = 0, legPattern = 0, happy = false, surprised = false, squish = false, errMode = false, shadow = true }) => {
+      const g = makeGrid();
+      const ox = 6, oy = 1 + dy + (squish ? 1 : 0);
+      if (shadow) rect(g, ox + 3, 17, 8, 1, 's');
+
+      // Fluffy cloud-shaped head (matching Codex companion)
+      rect(g, ox + 4, oy, 6, 1, 'K');
+      rect(g, ox + 3, oy + 1, 8, 1, 'K');
+      px(g, ox + 2, oy + 1, 'C'); px(g, ox + 11, oy + 1, 'C');
+      rect(g, ox + 1, oy + 2, 12, 1, 'C');
+      rect(g, ox + 3, oy + 2, 8, 1, 'K');
+      rect(g, ox, oy + 3, 14, 4, 'C');
+      rect(g, ox, oy + 3, 1, 3, 'K');
+      rect(g, ox + 13, oy + 4, 1, 3, 'B');
+      rect(g, ox + 1, oy + 7, 12, 1, 'B');
+      rect(g, ox + 2, oy + 7, 10, 1, 'C');
+      rect(g, ox + 2, oy + 8, 10, 1, 'B');
+      rect(g, ox + 3, oy + 8, 8, 1, 'D');
+
+      // Dark navy rounded screen visor
+      rect(g, ox + 3, oy + 3, 8, 4, 'V');
+      rect(g, ox + 4, oy + 7, 6, 1, 'V');
+      px(g, ox + 3, oy + 3, 'N'); px(g, ox + 10, oy + 3, 'N');
+
+      // Visor face / terminal prompt >_
+      if (errMode) {
+        px(g, ox + 4, oy + 4, 'r'); px(g, ox + 6, oy + 4, 'r'); px(g, ox + 5, oy + 5, 'R'); px(g, ox + 4, oy + 6, 'r'); px(g, ox + 6, oy + 6, 'r');
+        rect(g, ox + 8, oy + 6, 2, 1, cursorOn ? 'r' : 'N');
+      } else if (happy) {
+        px(g, ox + 4, oy + 5, 'w'); px(g, ox + 5, oy + 4, 'w'); px(g, ox + 6, oy + 5, 'w');
+        px(g, ox + 8, oy + 5, 'w'); px(g, ox + 9, oy + 4, 'w'); px(g, ox + 10, oy + 5, 'w');
+        px(g, ox + 3, oy + 6, 'P'); px(g, ox + 10, oy + 6, 'P');
+      } else if (surprised) {
+        rect(g, ox + 4, oy + 4, 2, 2, 'c'); px(g, ox + 4, oy + 4, 'w');
+        rect(g, ox + 8, oy + 4, 2, 2, 'c'); px(g, ox + 8, oy + 4, 'w');
+      } else if (blink) {
+        rect(g, ox + 4 + lookDx, oy + 5, 2, 1, 'I');
+        rect(g, ox + 7 + lookDx, oy + 5, 3, 1, 'N');
+      } else {
+        // Crisp white ">_"
+        px(g, ox + 4 + lookDx, oy + 4, 'w');
+        px(g, ox + 5 + lookDx, oy + 5, 'w');
+        px(g, ox + 4 + lookDx, oy + 6, 'w');
+        if (cursorOn) {
+          rect(g, ox + 7 + lookDx, oy + 6, 3, 1, 'I');
+        }
+      }
+
+      // Compact rounded periwinkle-blue body + mini ">_" on chest
+      const bodyY = oy + 9;
+      rect(g, ox + 4, bodyY, 6, squish ? 2 : 3, 'C');
+      rect(g, ox + 4, bodyY + (squish ? 1 : 2), 6, 1, 'B');
+      if (!squish) rect(g, ox + 5, bodyY + 3, 4, 1, 'D');
+      px(g, ox + 5, bodyY + 1, 'w');
+      rect(g, ox + 7, bodyY + 1, 2, 1, 'I');
+
+      // Cute stubby rounded arms angled out
+      rect(g, ox + 2, bodyY + armL, 2, 2, 'C');
+      px(g, ox + 2, bodyY + 1 + armL, 'B');
+      rect(g, ox + 10, bodyY + armR, 2, 2, 'C');
+      px(g, ox + 11, bodyY + 1 + armR, 'B');
+
+      // Cute stubby legs
+      const ly = bodyY + (squish ? 2 : 4);
+      if (legPattern === 0 || legPattern === 2) {
+        rect(g, ox + 4, ly, 2, 2, 'B'); px(g, ox + 4, ly + 1, 'D');
+        rect(g, ox + 8, ly, 2, 2, 'B'); px(g, ox + 9, ly + 1, 'D');
+      } else if (legPattern === 1) {
+        rect(g, ox + 3, ly, 2, 2, 'B'); px(g, ox + 3, ly + 1, 'D');
+        rect(g, ox + 8, ly - 1, 2, 2, 'D');
+      } else if (legPattern === 3) {
+        rect(g, ox + 4, ly - 1, 2, 2, 'D');
+        rect(g, ox + 9, ly, 2, 2, 'B'); px(g, ox + 10, ly + 1, 'D');
+      } else if (legPattern === 4) {
+        rect(g, ox + 3, ly, 2, 2, 'B');
+        rect(g, ox + 9, ly - 1, 2, 2, 'D');
+      } else {
+        rect(g, ox + 4, ly - 1, 2, 2, 'D');
+        rect(g, ox + 9, ly, 2, 2, 'B');
+      }
+      return g;
+    };
+
+    const mkWork = (f) => {
+      const g = makeGrid();
+      const bob = (f === 2 || f === 3 || f === 4 || f === 8 || f === 9) ? 1 : 0;
+      const cursorOn = f % 2 === 0;
+      const lookDx = (f >= 6 && f <= 9) ? 1 : (f >= 2 && f <= 4 ? -1 : 0);
+      const ox = 6, by = 1 + bob;
+      // Cloud head peering above laptop
+      rect(g, ox + 4, by, 6, 1, 'K');
+      rect(g, ox + 3, by + 1, 8, 1, 'K');
+      px(g, ox + 2, by + 1, 'C'); px(g, ox + 11, by + 1, 'C');
+      rect(g, ox + 1, by + 2, 12, 1, 'C');
+      rect(g, ox, by + 3, 14, 5, 'C');
+      rect(g, ox, by + 3, 1, 3, 'K');
+      rect(g, ox + 13, by + 4, 1, 3, 'B');
+      rect(g, ox + 1, by + 8, 12, 1, 'B');
+      // Dark navy visor with active >_ coding prompt
+      rect(g, ox + 3, by + 3, 8, 4, 'V');
+      rect(g, ox + 4, by + 7, 6, 1, 'V');
+      px(g, ox + 4 + lookDx, by + 4, 'w');
+      px(g, ox + 5 + lookDx, by + 5, 'w');
+      px(g, ox + 4 + lookDx, by + 6, 'w');
+      if (cursorOn) {
+        rect(g, ox + 7 + lookDx, by + 6, 3, 1, f % 4 === 0 ? 'w' : 'c');
+      }
+      drawFrontLaptopBack(g, f, 'C');
+      // Stubby blue hands alternating typing on laptop
+      const leftUp = f % 2 === 0 ? -1 : 0;
+      const rightUp = f % 2 === 1 ? -1 : 0;
+      px(g, 6, 10 + leftUp, 'C'); px(g, 7, 10 + leftUp, 'K');
+      px(g, 18, 10 + rightUp, 'K'); px(g, 19, 10 + rightUp, 'C');
+      return g;
+    };
+
+    const mkSleep = (frame) => {
+      const g = makeGrid();
+      rect(g, 6, 17, 13, 1, 's');
+      const br = frame === 1 || frame === 2 ? 0 : 1;
+      const by = 7 + br;
+      const ox = 6;
+      rect(g, ox + 4, by, 6, 1, 'K');
+      rect(g, ox + 2, by + 1, 10, 1, 'C');
+      rect(g, ox + 1, by + 2, 12, 5 - br, 'C');
+      rect(g, ox, by + 3, 14, 3 - br, 'C');
+      rect(g, ox + 1, 14, 12, 2, 'B');
+      rect(g, ox + 3, 16, 8, 1, 'D');
+      // Dim sleepy visor
+      rect(g, ox + 3, by + 2, 8, 4, 'V');
+      rect(g, ox + 4, by + 4, 2, 1, 'N');
+      rect(g, ox + 8, by + 4, 2, 1, frame % 2 === 0 ? 'K' : 'N');
+      drawSleepZzz(g, 18, 3, frame);
+      return g;
+    };
+
+    raw = {
+      idle: [
+        mkStand({ dy: 0, cursorOn: true }),
+        mkStand({ dy: -1, cursorOn: true, armR: -1 }),
+        mkStand({ dy: -1, cursorOn: false, armR: -2, lookDx: 1 }),
+        mkStand({ dy: 0, cursorOn: true, armR: -1, lookDx: 1 }),
+        mkStand({ dy: 0, cursorOn: true }),
+        mkStand({ dy: -1, cursorOn: false, armL: -1, lookDx: -1 }),
+        mkStand({ dy: 0, cursorOn: true, lookDx: -1 }),
+        mkStand({ dy: 0, blink: true }),
+      ],
+      walk: [
+        mkStand({ dy: 0, legPattern: 1, armL: -1, armR: 1, cursorOn: true }),
+        mkStand({ dy: -1, legPattern: 2, cursorOn: true }),
+        mkStand({ dy: 0, legPattern: 3, armL: 1, armR: -1, cursorOn: false }),
+        mkStand({ dy: -1, legPattern: 2, cursorOn: true }),
+      ],
+      work: Array.from({ length: 12 }, (_, i) => mkWork(i)),
+      sleep: [0, 1, 2, 3].map(mkSleep),
+      pet: [
+        mkStand({ dy: 1, squish: true, happy: true, armL: -1, armR: -1 }),
+        mkStand({ dy: -1, happy: true, armL: -2, armR: -2 }),
+        mkStand({ dy: 1, squish: true, happy: true, armL: -1, armR: -1 }),
+        mkStand({ dy: -1, happy: true, armL: -2, armR: -1 }),
+      ],
+      drag: [
+        mkStand({ dy: -1, surprised: true, armL: -2, armR: -1, legPattern: 4, shadow: false }),
+        mkStand({ dy: 0, surprised: true, armL: -1, armR: -2, legPattern: 5, shadow: false }),
+        mkStand({ dy: -1, surprised: true, armL: -2, armR: -2, legPattern: 4, shadow: false }),
+        mkStand({ dy: 0, surprised: true, armL: -1, armR: -1, legPattern: 5, shadow: false }),
+      ],
+      error: [0, 1, 2, 3].map((f) => {
+        const g = mkStand({ dy: f % 2 === 0 ? 0 : -1, errMode: true, cursorOn: f % 2 === 0, armL: -2, armR: -2 });
+        drawErrorBang(g, 21, 0, f);
+        return g;
+      }),
     };
   } else if (key === 'pixel-cat') {
     const mkBase = ({ dy = 0, blink = false, lookDx = 0, tailMode = 0, pawMode = 0, earTwitch = false, happy = false, surprised = false, crouch = false, shadow = true }) => {
@@ -15544,6 +16551,11 @@ function startPetEngine(cfg) {
       QUSA_PET_STATE.rafRunning = false;
       return;
     }
+    if (document.hidden) {
+      QUSA_PET_STATE.lastTick = 0;
+      requestAnimationFrame(step);
+      return;
+    }
     const dt = QUSA_PET_STATE.lastTick ? Math.min(0.05, (now - QUSA_PET_STATE.lastTick) / 1000) : 0.016;
     QUSA_PET_STATE.lastTick = now;
 
@@ -15599,8 +16611,16 @@ function startPetEngine(cfg) {
     QUSA_PET_STATE.x = Math.max(4, Math.min(winW - 82, QUSA_PET_STATE.x));
     QUSA_PET_STATE.y = Math.max(32, Math.min(winH - 58, QUSA_PET_STATE.y));
 
-    petEl.style.left = `${Math.round(QUSA_PET_STATE.x)}px`;
-    petEl.style.top = `${Math.round(QUSA_PET_STATE.y)}px`;
+    const rx = Math.round(QUSA_PET_STATE.x);
+    const ry = Math.round(QUSA_PET_STATE.y);
+    if (QUSA_PET_STATE.lastRenderX !== rx) {
+      QUSA_PET_STATE.lastRenderX = rx;
+      petEl.style.left = `${rx}px`;
+    }
+    if (QUSA_PET_STATE.lastRenderY !== ry) {
+      QUSA_PET_STATE.lastRenderY = ry;
+      petEl.style.top = `${ry}px`;
+    }
 
     // Determine active pixel-art animation state
     let animState = 'idle';
@@ -15629,13 +16649,13 @@ function startPetEngine(cfg) {
       petEl.className = cls;
     }
 
-    // Never flip asymmetric scenes with laptop / Zzz / error ! text
-    const allowFlip = animState === 'walk' || animState === 'idle' || animState === 'drag' || animState === 'pet';
+    // Never flip asymmetric scenes with laptop / Zzz / error ! text, or Codex's ">_" visor!
+    const petId = petEl.getAttribute('data-pet-id') || 'pixel-ghost';
+    const allowFlip = (animState === 'walk' || animState === 'idle' || animState === 'drag' || animState === 'pet') && petId !== 'pixel-codex';
     const flipX = allowFlip && QUSA_PET_STATE.facingLeft;
     const stepMs = QUSA_PET_FRAME_MS[animState] || 300;
     const frameIdx = Math.floor(now / stepMs);
-    const petId = petEl.getAttribute('data-pet-id') || 'pixel-ghost';
-    const frameKey = `${petId}|${animState}|${frameIdx % 12}|${flipX ? 1 : 0}`;
+    const frameKey = `${petId}|${animState}|${frameIdx % 24}|${flipX ? 1 : 0}`;
     if (frameKey !== QUSA_PET_STATE.lastFrameKey) {
       QUSA_PET_STATE.lastFrameKey = frameKey;
       const cvs = petEl.querySelector('canvas.qusa-pet-canvas');
@@ -15757,7 +16777,9 @@ function updateComposerPetAndSnow(composerCard, cfg, isWorking, hasError) {
       const pr = petEl.getBoundingClientRect();
       const cx = Number.isFinite(clickX) ? clickX : (pr.left + pr.width / 2);
       const cy = Number.isFinite(clickY) ? clickY : (pr.top + pr.height * 0.45);
-      const isClaude = petEl.getAttribute('data-pet-id') === 'pixel-claude';
+      const curPetId = petEl.getAttribute('data-pet-id');
+      const isClaude = curPetId === 'pixel-claude';
+      const isCodex = curPetId === 'pixel-codex';
 
       // Trigger real pixel crouch + happy ^ ^ eyes frame animation (wakes up if sleeping!)
       const nowPerf = performance.now();
@@ -15776,6 +16798,9 @@ function updateComposerPetAndSnow(composerCard, cfg, isWorking, hasError) {
       if (isClaude) {
         ring.style.borderColor = 'rgba(232, 148, 118, 0.88)';
         ring.style.boxShadow = '0 0 14px rgba(217, 119, 87, 0.85)';
+      } else if (isCodex) {
+        ring.style.borderColor = 'rgba(138, 164, 255, 0.90)';
+        ring.style.boxShadow = '0 0 14px rgba(99, 126, 255, 0.88)';
       }
       document.body.appendChild(ring);
       setTimeout(() => ring.remove(), 500);
@@ -15783,10 +16808,14 @@ function updateComposerPetAndSnow(composerCard, cfg, isWorking, hasError) {
       // Burst of floating hearts, sparkles & pixel stars
       const symbols = isClaude
         ? ['♥', '✦', '✳', '✨', '♥', '★', '✦', '♥', '·']
-        : ['♥', '✦', '✨', '♥', '★', '✦', '♥', '✧', '·'];
+        : (isCodex
+          ? ['>_', '✦', '♥', '✨', '★', '♥', '✦', '>_', '·']
+          : ['♥', '✦', '✨', '♥', '★', '✦', '♥', '✧', '·']);
       const palette = isClaude
         ? ['#ff7eb3', '#f4a261', '#ffd166', '#e89476', '#ffffff', '#ff9ebb']
-        : ['#ff7eb3', '#7dd3fc', '#fde047', '#f9a8d4', '#ffffff', '#a78bfa'];
+        : (isCodex
+          ? ['#8aa4ff', '#637eff', '#7dd3fc', '#ffffff', '#ff7eb3', '#a78bfa']
+          : ['#ff7eb3', '#7dd3fc', '#fde047', '#f9a8d4', '#ffffff', '#a78bfa']);
 
       const count = 9;
       for (let i = 0; i < count; i++) {
@@ -15910,9 +16939,10 @@ function applyCustomFont(cfg) {
   if (!st) {
     st = document.createElement('style');
     st.id = 'qusa-custom-font-style';
-    document.head.appendChild(st);
+    const host = document.head || document.documentElement;
+    if (host) host.appendChild(st);
   }
-  const safeUrl = String(active.url).replace(/'/g, "\\'");
+  const safeUrl = String(resolveQusaThemeUrl(active.url)).replace(/'/g, "\\'");
   st.textContent = `
     @font-face {
       font-family: 'QusaCustomFont';
@@ -18218,24 +19248,39 @@ function syncImageLightboxEditor() {
 
 function syncSubmenuGlassPortals() {
   // Chromium cannot compute backdrop-filter on a child nested inside a parent that already has backdrop-filter!
-  // We place lightweight fixed glass portals on document.body aligned 1:1 behind every open nested submenu (View Usage, Effort, etc.).
+  // We place lightweight fixed glass portals on document.body aligned 1:1 behind ONLY genuinely nested submenus
+  // (children inside a parent [data-qusa-popover-glass="1"]). Top-level Radix popper cards (including Usage / Effort
+  // when mounted directly on document.body) ALREADY render their own native single-layer backdrop-filter — spawning
+  // a portal behind them OR tagging the parent menu as submenu-glass stacks 2x glass and washes out/lightens the color!
   const submenus = [];
   const mainMenus = [...document.querySelectorAll('[role="menu"], [role="listbox"], [data-radix-popper-content-wrapper] > div')];
+  const validNestedSet = new Set();
+
   for (const m of mainMenus) {
     if (m.getAttribute('data-qusa-skip') === '1' || m.closest('#qusa-split-model-sub, #qusa-split-effort-sub')) continue;
     const parentGlass = m.parentElement && m.parentElement.closest('[data-qusa-popover-glass="1"]');
     if (parentGlass) {
+      m.removeAttribute('data-qusa-popover-glass');
       m.setAttribute('data-qusa-submenu-glass', '1');
+      validNestedSet.add(m);
     } else {
+      m.removeAttribute('data-qusa-submenu-glass');
       m.setAttribute('data-qusa-popover-glass', '1');
     }
   }
 
-  // Also detect View Usage ("Использование") & Effort ("Низкий / Средний / Высокий") flyout cards inside any open menu
+  // Also detect View Usage ("Использование") & Effort ("Низкий / Средний / Высокий") flyout cards ONLY when they are
+  // genuinely nested inside an already-glass parent popover (NEVER re-tag the parent menu or a top-level popper card!).
   if (mainMenus.length > 0) {
+    const candidateFlyouts = [];
     for (const d of document.querySelectorAll('div')) {
-      if (d.closest('#qusa-theme-modal, #qusa-custom-model-modal, #qusa-pets-modal, #qusa-ctx-popover, #qusa-music-island, #qusa-music-popover, #qusa-accounts-popover')) continue;
-      const txt = (d.innerText || '').trim();
+      if (d.getAttribute('data-qusa-skip') === '1' || d.getAttribute('data-qusa-popover-glass') === '1') continue;
+      if (d.closest('#qusa-theme-modal, #qusa-custom-model-modal, #qusa-pets-modal, #qusa-ctx-popover, #qusa-music-island, #qusa-music-popover, #qusa-accounts-popover, #qusa-split-model-sub, #qusa-split-effort-sub')) continue;
+      // MUST be strictly inside a parent glass popover — top-level poppers already have native single-layer glass!
+      const parentGlass = d.parentElement && d.parentElement.closest('[data-qusa-popover-glass="1"]');
+      if (!parentGlass) continue;
+
+      const txt = (d.textContent || '').trim();
       if (!txt || txt.length < 4 || txt.length > 2200) continue;
 
       const isUsageCard = /(Модели Gemini|Gemini Models|Модели Claude|Claude and GPT|Недельный лимит|Weekly limit|Лимит за 5ч|5h limit|Сброс через|Resets in)/i.test(txt);
@@ -18244,25 +19289,46 @@ function syncSubmenuGlassPortals() {
 
       const r = d.getBoundingClientRect();
       if (r.width < 85 || r.width > 560 || r.height < 48 || r.height > 660) continue;
+      // Skip if this div basically covers the parent menu itself instead of being a side flyout
+      const pr = parentGlass.getBoundingClientRect();
+      const sameBoxAsParent = Math.abs(r.left - pr.left) < 12 && Math.abs(r.top - pr.top) < 12 && Math.abs(r.width - pr.width) < 16 && Math.abs(r.height - pr.height) < 16;
+      if (sameBoxAsParent) continue;
 
       const cs = getComputedStyle(d);
       const rad = parseFloat(cs.borderRadius) || 0;
       const hasBorder = (parseFloat(cs.borderTopWidth) || 0) > 0;
       const isOverlay = cs.position === 'fixed' || cs.position === 'absolute';
       if (rad >= 6 && (hasBorder || isOverlay)) {
-        const alreadyNested = d.parentElement && d.parentElement.closest('[data-qusa-submenu-glass="1"]');
-        if (!alreadyNested) {
-          d.setAttribute('data-qusa-submenu-glass', '1');
-        }
+        candidateFlyouts.push(d);
       }
+    }
+    // Keep only outermost flyout within a nested card (avoid double-tagging outer + inner div of the same flyout)
+    for (const d of candidateFlyouts) {
+      if (candidateFlyouts.some((other) => other !== d && other.contains(d))) continue;
+      d.setAttribute('data-qusa-submenu-glass', '1');
+      validNestedSet.add(d);
     }
   }
 
+  // Clear stale data-qusa-submenu-glass from any element that is no longer a valid nested flyout
   document.querySelectorAll('[data-qusa-submenu-glass="1"]').forEach((el) => {
+    if (!validNestedSet.has(el)) {
+      el.removeAttribute('data-qusa-submenu-glass');
+      return;
+    }
     if (el.getAttribute('data-qusa-native-effort-sub') === '1' || el.closest('[data-qusa-native-effort-sub="1"]')) return;
     const r = el.getBoundingClientRect();
     if (r.width >= 60 && r.height >= 40) {
-      submenus.push({ el, rect: r });
+      // Never stack two portals on nearly identical overlapping rects
+      const dupRect = submenus.some((s) =>
+        Math.abs(s.rect.left - r.left) < 8 &&
+        Math.abs(s.rect.top - r.top) < 8 &&
+        Math.abs(s.rect.width - r.width) < 12 &&
+        Math.abs(s.rect.height - r.height) < 12
+      );
+      if (!dupRect) {
+        submenus.push({ el, rect: r });
+      }
     }
   });
 
@@ -18414,8 +19480,49 @@ function showAgentDoneToast(chatTitle) {
   setTimeout(dismiss, 5500);
 }
 
-function trackAgentDoneToast(hasHardStopBtn, hasError, composerCard) {
-  // Strictly track real wall-clock duration of the composer Stop button (NEVER stray chat spinners or 70ms DOM flickers!)
+function measureActiveChatOutputStats() {
+  const proseEls = document.querySelectorAll('.prose');
+  let textLen = 0;
+  for (const p of proseEls) {
+    textLen += (p.textContent || '').length;
+  }
+  return { proseCount: proseEls.length, textLen };
+}
+
+function hasPendingAgentApprovalCard() {
+  const banners = document.querySelectorAll('[data-qusa-banner-glass="1"], [role="alert"], [role="region"]');
+  for (const el of banners) {
+    if (el.closest('[data-qusa-skip], [data-qusa-sidebar="1"], [role="dialog"]')) continue;
+    const r = el.getBoundingClientRect();
+    if (r.width < 180 || r.height < 32) continue;
+    const btns = [...el.querySelectorAll('button')];
+    if (btns.length === 0) continue;
+    const btnTexts = btns.map((b) => (b.textContent || '').trim()).join(' | ');
+    if (/\b(Run|Allow|Accept|Approve|Continue|Submit|Skip|Proceed|Allow once|Always allow)\b|(Выполнить|Разрешить|Принять|Одобрить|Продолжить|Отправить|Пропустить)/i.test(btnTexts)) {
+      return true;
+    }
+  }
+  return false;
+}
+
+function bindManualStopClickTracker() {
+  if (window.__qusaStopClickTrackerBound) return;
+  window.__qusaStopClickTrackerBound = true;
+  document.addEventListener('click', (e) => {
+    const t = e.target && e.target.closest ? e.target.closest('button, [role="button"]') : null;
+    if (!t || !t.closest || !t.closest('[data-qusa-composer-box="1"]')) return;
+    const aria = (t.getAttribute('aria-label') || '') + ' ' + (t.getAttribute('title') || '') + ' ' + (t.getAttribute('data-testid') || '');
+    const isStopAttr = /\b(stop|interrupt|abort)\b|стоп|останов/i.test(aria);
+    const svg = t.querySelector('svg');
+    const isStopSquare = Boolean(svg && svg.querySelectorAll('rect').length === 1 && svg.querySelectorAll('path').length === 0);
+    if (isStopAttr || isStopSquare) {
+      window.__qusaUserStoppedAt = Date.now();
+    }
+  }, true);
+}
+
+function trackAgentDoneToast(hasHardStopBtn, isWorkingAny, hasError, composerCard) {
+  bindManualStopClickTracker();
   const now = Date.now();
   const hasComposer = Boolean(composerCard && composerCard.isConnected && composerCard.getBoundingClientRect().height > 30);
   if (!hasComposer) {
@@ -18425,6 +19532,10 @@ function trackAgentDoneToast(hasHardStopBtn, hasError, composerCard) {
   }
 
   const curTitle = getActiveChatDisplayTitle();
+  const stats = measureActiveChatOutputStats();
+  const recentProseActivity = (now - (window.__qusaLastProseMutationAt || 0)) < 2200;
+  const waitingForApproval = hasPendingAgentApprovalCard();
+  const stillBusy = Boolean(hasHardStopBtn || isWorkingAny || recentProseActivity || waitingForApproval);
 
   if (hasHardStopBtn) {
     window.__qusaToastIdleSince = 0;
@@ -18432,36 +19543,67 @@ function trackAgentDoneToast(hasHardStopBtn, hasError, composerCard) {
       window.__qusaToastWasWorking = true;
       window.__qusaToastWorkingSince = now;
       window.__qusaToastWorkingTitle = curTitle;
-    } else if (curTitle && curTitle !== 'Чат') {
-      window.__qusaToastWorkingTitle = curTitle;
+      window.__qusaToastStartProseLen = stats.textLen;
+      window.__qusaToastStartProseCount = stats.proseCount;
+      window.__qusaToastHadRealOutput = false;
+    } else {
+      if (curTitle && curTitle !== 'Чат') window.__qusaToastWorkingTitle = curTitle;
+      if (
+        stats.textLen !== (window.__qusaToastStartProseLen || 0)
+        || stats.proseCount !== (window.__qusaToastStartProseCount || 0)
+        || (window.__qusaLastProseMutationAt || 0) > (window.__qusaToastWorkingSince || 0)
+      ) {
+        window.__qusaToastHadRealOutput = true;
+      }
     }
   } else if (window.__qusaToastWasWorking) {
-    // If user switched to another chat, abort without false firing
+    // User manually clicked Stop -> cancel tracking so we never claim "Agent finished" on manual abort!
+    if (now - (window.__qusaUserStoppedAt || 0) < 6000) {
+      window.__qusaToastWasWorking = false;
+      window.__qusaToastIdleSince = 0;
+      return;
+    }
+    // If user switched to another chat or opened an empty new chat, abort without false firing
     if (
-      curTitle && curTitle !== 'Чат' &&
-      window.__qusaToastWorkingTitle && window.__qusaToastWorkingTitle !== 'Чат' &&
-      curTitle !== window.__qusaToastWorkingTitle
+      stats.proseCount === 0 ||
+      (curTitle && curTitle !== 'Чат' &&
+        window.__qusaToastWorkingTitle && window.__qusaToastWorkingTitle !== 'Чат' &&
+        curTitle !== window.__qusaToastWorkingTitle)
     ) {
       window.__qusaToastWasWorking = false;
       window.__qusaToastIdleSince = 0;
       return;
     }
-    // Wait for 1.8s of REAL wall-clock idle time before declaring work finished (eliminates mid-turn tool-call false triggers!)
+    if (
+      stats.textLen !== (window.__qusaToastStartProseLen || 0)
+      || stats.proseCount !== (window.__qusaToastStartProseCount || 0)
+      || (window.__qusaLastProseMutationAt || 0) > (window.__qusaToastWorkingSince || 0)
+    ) {
+      window.__qusaToastHadRealOutput = true;
+    }
+    // Agent is STILL working (spinner / "Thinking..." / "Working..." / active .prose stream / waiting for user approval) -> reset calm timer!
+    if (stillBusy) {
+      window.__qusaToastIdleSince = 0;
+      return;
+    }
+    // Require 2.5s of genuine complete calm before confirming the agent actually finished!
     if (!window.__qusaToastIdleSince) {
       window.__qusaToastIdleSince = now;
       return;
     }
-    if (now - window.__qusaToastIdleSince < 1800) return;
+    if (now - window.__qusaToastIdleSince < 2500) return;
 
     const workedMs = window.__qusaToastIdleSince - (window.__qusaToastWorkingSince || 0);
+    const hadOutput = Boolean(window.__qusaToastHadRealOutput || stats.textLen > (window.__qusaToastStartProseLen || 0));
     const finalTitle = (curTitle && curTitle !== 'Чат') ? curTitle : (window.__qusaToastWorkingTitle || 'Чат');
     window.__qusaToastWasWorking = false;
     window.__qusaToastWorkingSince = 0;
     window.__qusaToastIdleSince = 0;
     window.__qusaToastWorkingTitle = '';
+    window.__qusaToastHadRealOutput = false;
 
-    // Fire ONLY after >= 2.5s of genuine Stop-button agent work without error
-    if (workedMs >= 2500 && !hasError && now - (window.__qusaLastDoneToastAt || 0) > 6000) {
+    // Fire ONLY after genuine Stop-button work (>=2.5s + real output, or >=5s tool run) without error or manual abort
+    if (workedMs >= 2500 && (hadOutput || workedMs >= 5000) && !hasError && now - (window.__qusaLastDoneToastAt || 0) > 6000) {
       window.__qusaLastDoneToastAt = now;
       showAgentDoneToast(finalTitle);
       clearPendingErrorRetry();
@@ -18489,7 +19631,7 @@ function updateComposerWidgets(cfg) {
   let isWorking = false;
   if (composerCard) {
     isWorking = [...composerCard.querySelectorAll(
-      '[aria-label*="Stop" i], [aria-label*="Стоп" i], [aria-label*="Cancel" i], [aria-label*="Отмен" i], [aria-label*="Interrupt" i], [aria-label*="Abort" i], button[title*="Stop" i], button[title*="Стоп" i], button[title*="Cancel" i], [data-testid*="stop" i], [data-testid*="cancel" i]'
+      '[aria-label*="Stop" i], [aria-label*="Стоп" i], [aria-label*="Остановить" i], [aria-label*="Interrupt" i], [aria-label*="Abort" i], button[title*="Stop" i], button[title*="Стоп" i], button[title*="Остановить" i], [data-testid*="stop" i]'
     )].some((el) => {
       if (el.closest('[data-qusa-skip], #qusa-music-app, #qusa-theme-modal, #qusa-pets-modal, #qusa-work-perm-modal, #qusa-music-island, #qusa-music-popover, #qusa-music-fullscreen, #qusa-glass-ctx-menu, [role="dialog"]')) return false;
       const r = el.getBoundingClientRect();
@@ -18497,14 +19639,18 @@ function updateComposerWidgets(cfg) {
     });
   }
 
-  // Fallback 1: Antigravity's square Stop icon button (<rect> inside <svg>) inside composerCard (even without "Stop" aria-label!)
+  // Fallback 1: Antigravity's square Stop icon button (<rect> inside <svg>) on the RIGHT side of composerCard
   if (!isWorking && composerCard) {
+    const cRect = composerCard.getBoundingClientRect();
     const btns = composerCard.querySelectorAll('button, [role="button"]');
     for (const b of btns) {
       if (b.id && b.id.startsWith('qusa-')) continue;
       if (b.closest('[data-qusa-model-row="1"], #qusa-send-ctx-wrap')) continue;
       const br = b.getBoundingClientRect();
       if (br.width < 22 || br.width > 48 || br.height < 22 || br.height > 48) continue;
+      if (cRect.width > 200 && br.right < cRect.right - 120) continue;
+      const aria = (b.getAttribute('aria-label') || '') + ' ' + (b.getAttribute('title') || '');
+      if (/(attach|image|photo|voice|mic|record|screenshot|прикреп|фото|голос|микроф|скрин)/i.test(aria)) continue;
       const svg = b.querySelector('svg');
       if (!svg) continue;
       const rects = svg.querySelectorAll('rect');
@@ -18570,7 +19716,7 @@ function updateComposerWidgets(cfg) {
 
   const stateClass = isWorking ? 'working' : (hasError ? 'error' : 'ready');
   const stateLabel = isWorking ? 'Работаю' : (hasError ? 'Ошибка' : 'Готов');
-  trackAgentDoneToast(hasHardStopBtn, hasError, composerCard);
+  trackAgentDoneToast(hasHardStopBtn, isWorking, hasError, composerCard);
   if (cfg.agentTextColor) tagAgentTextBlocks();
 
   // 1. Live Status Badge next to Model Selector ("Работаю" / "Готов" / "Ошибка")
@@ -18722,6 +19868,7 @@ function installMusicIsland() {
     island.id = 'qusa-music-island';
     island.setAttribute('data-qusa-skip', '1');
     island.innerHTML = `
+      <div class="qusa-mi-resizer left" data-side="left"></div>
       <div class="qusa-mi-cover" id="qusa-mi-cover">${NOTE_SVG}</div>
       <div class="qusa-mi-title-wrap" id="qusa-mi-title-wrap">
         <div class="qusa-mi-track" id="qusa-mi-track">
@@ -18737,8 +19884,60 @@ function installMusicIsland() {
         <span class="qusa-mi-bar"></span>
         <span class="qusa-mi-bar"></span>
       </div>
+      <div class="qusa-mi-resizer right" data-side="right"></div>
     `;
     document.body.appendChild(island);
+  }
+
+  // --- 1B. Dynamic Island Right-Click Menu + Floating Mini-Player ---
+  const DOTS6_SVG = `<svg width="16" height="10" viewBox="0 0 16 10" fill="currentColor"><circle cx="3" cy="2.5" r="1.35"/><circle cx="8" cy="2.5" r="1.35"/><circle cx="13" cy="2.5" r="1.35"/><circle cx="3" cy="7.5" r="1.35"/><circle cx="8" cy="7.5" r="1.35"/><circle cx="13" cy="7.5" r="1.35"/></svg>`;
+  let islandCtxMenu = document.getElementById('qusa-island-ctx-menu');
+  if (!islandCtxMenu) {
+    islandCtxMenu = document.createElement('div');
+    islandCtxMenu.id = 'qusa-island-ctx-menu';
+    islandCtxMenu.setAttribute('data-qusa-skip', '1');
+    document.body.appendChild(islandCtxMenu);
+  }
+  let miniEl = document.getElementById('qusa-music-mini');
+  if (!miniEl) {
+    miniEl = document.createElement('div');
+    miniEl.id = 'qusa-music-mini';
+    miniEl.setAttribute('data-qusa-skip', '1');
+    miniEl.setAttribute('data-wide', '0');
+    miniEl.innerHTML = `
+      <div class="qusa-mm-cover-stage" id="qusa-mm-cover-stage">
+        <div class="qusa-mm-cover-fallback" id="qusa-mm-cover-fallback">${NOTE_SVG}</div>
+      </div>
+      <div class="qusa-mm-top">
+        <button type="button" class="qusa-mm-drag-btn" id="qusa-mm-drag" title="Переместить">${DOTS6_SVG}</button>
+        <button type="button" class="qusa-mm-close-btn" id="qusa-mm-close" title="Закрыть мини-режим">${CLOSE_SVG}</button>
+      </div>
+      <div class="qusa-mm-body">
+        <div class="qusa-mm-meta">
+          <div class="qusa-mm-title" id="qusa-mm-title">Нет трека</div>
+          <div class="qusa-mm-artist-row">
+            <img class="qusa-mm-avatar" id="qusa-mm-avatar" alt="" style="display:none;" />
+            <div class="qusa-mm-artist" id="qusa-mm-artist"></div>
+          </div>
+        </div>
+        <div class="qusa-mm-controls">
+          <button type="button" class="qusa-mm-btn stroke" id="qusa-mm-shuf" title="Перемешать">${SHUF_SVG}</button>
+          <button type="button" class="qusa-mm-btn" id="qusa-mm-prev" title="Предыдущий">${PREV_SVG}</button>
+          <button type="button" class="qusa-mm-btn primary" id="qusa-mm-toggle" title="Пауза / Воспроизведение">${PLAY_SVG}</button>
+          <button type="button" class="qusa-mm-btn" id="qusa-mm-next" title="Следующий">${NEXT_SVG}</button>
+          <button type="button" class="qusa-mm-btn stroke" id="qusa-mm-rep" title="Повтор">${REP_SVG}</button>
+        </div>
+      </div>
+      <div class="qusa-mm-rz" data-dir="n"></div>
+      <div class="qusa-mm-rz" data-dir="s"></div>
+      <div class="qusa-mm-rz" data-dir="e"></div>
+      <div class="qusa-mm-rz" data-dir="w"></div>
+      <div class="qusa-mm-rz" data-dir="ne"></div>
+      <div class="qusa-mm-rz" data-dir="nw"></div>
+      <div class="qusa-mm-rz" data-dir="se"></div>
+      <div class="qusa-mm-rz" data-dir="sw"></div>
+    `;
+    document.body.appendChild(miniEl);
   }
 
   // --- 2. Morphing Dynamic Island Vertical Card Popover (cover + expanding viz + lyrics + internal controls) ---
@@ -18934,7 +20133,11 @@ function installMusicIsland() {
       lastRenderedIslandText = null;
       return;
     }
-    const useMarquee = naturalW > 168 || (clean.length > maxStaticChars && naturalW > 112);
+    const isCustomW = island.classList.contains('custom-width');
+    const customAvailW = isCustomW ? Math.max(64, Math.floor(titleWrap.clientWidth || ((islandLayout && islandLayout.width ? islandLayout.width : 260) - 82))) : 0;
+    const useMarquee = isCustomW
+      ? (naturalW > customAvailW - 4)
+      : (naturalW > 168 || (clean.length > maxStaticChars && naturalW > 112));
     if (useMarquee) {
       titleWrap.classList.add('marquee');
       const dupSpan = document.createElement('span');
@@ -18943,8 +20146,10 @@ function installMusicIsland() {
       track.appendChild(dupSpan);
       const durSec = Math.max(6.5, Math.min(24, clean.length * 0.30));
       titleWrap.style.setProperty('--qusa-mi-dur', `${durSec.toFixed(1)}s`);
-      setIslandWrapWidth(titleWrap, Math.max(118, Math.min(182, naturalW + 14)));
-    } else {
+      if (!isCustomW) {
+        setIslandWrapWidth(titleWrap, Math.max(118, Math.min(182, naturalW + 14)));
+      }
+    } else if (!isCustomW) {
       setIslandWrapWidth(titleWrap, Math.max(42, Math.min(272, naturalW + 12)));
     }
   };
@@ -19011,15 +20216,17 @@ function installMusicIsland() {
         islandLyricIdx = -1;
         return;
       }
-      const needsScroll = rawW > 240;
+      const isCustomW = island.classList.contains('custom-width');
+      const customAvailW = isCustomW ? Math.max(64, Math.floor(titleWrap.clientWidth || ((islandLayout && islandLayout.width ? islandLayout.width : 260) - 82))) : 240;
+      const needsScroll = isCustomW ? (rawW > customAvailW - 4) : (rawW > 240);
       titleWrap.classList.toggle('lyric-scroll', needsScroll);
       if (needsScroll) {
         const paddedFullW = Math.ceil(track.scrollWidth || (rawW + 36));
-        const targetBoxW = Math.max(182, Math.min(246, rawW));
-        setIslandWrapWidth(titleWrap, targetBoxW);
+        const targetBoxW = isCustomW ? customAvailW : Math.max(182, Math.min(246, rawW));
+        if (!isCustomW) setIslandWrapWidth(titleWrap, targetBoxW);
         islandScrollOverflow = Math.max(0, paddedFullW - targetBoxW);
       } else {
-        setIslandWrapWidth(titleWrap, Math.max(46, Math.min(272, rawW + 12)));
+        if (!isCustomW) setIslandWrapWidth(titleWrap, Math.max(46, Math.min(272, rawW + 12)));
         islandScrollOverflow = 0;
       }
 
@@ -19129,6 +20336,12 @@ function installMusicIsland() {
   window.__qusaAudioEnergy = audioViz.energy;
 
   const ensureRealAudioVisualizer = async (fromGesture = false) => {
+    // In Antigravity Rust (WebView2), Electron's desktop loopback / setDisplayMediaRequestHandler
+    // does not exist; calling getDisplayMedia opens Chromium's screen-share picker on every click.
+    if (window.__agyRustBridge) {
+      audioViz.needsGesture = false;
+      return;
+    }
     if (audioViz.active) {
       if (audioViz.ctx && audioViz.ctx.state === 'suspended') {
         audioViz.ctx.resume().catch(() => {});
@@ -19244,6 +20457,26 @@ function installMusicIsland() {
     bg.style.setProperty('--qusa-fs-c2-mid', `rgba(${c2[0]}, ${c2[1]}, ${c2[2]}, 0.24)`);
     bg.style.setProperty('--qusa-fs-c3', `rgba(${c3[0]}, ${c3[1]}, ${c3[2]}, 0.60)`);
     bg.style.setProperty('--qusa-fs-c3-mid', `rgba(${c3[0]}, ${c3[1]}, ${c3[2]}, 0.20)`);
+    if (miniEl) {
+      // Boost track dominant color luminance for readable vibrant track title, and deep rich shade for wide fill!
+      const boost = (c) => [
+        Math.min(255, Math.round(c[0] + (255 - c[0]) * 0.42)),
+        Math.min(255, Math.round(c[1] + (255 - c[1]) * 0.42)),
+        Math.min(255, Math.round(c[2] + (255 - c[2]) * 0.42)),
+      ];
+      const tc = boost(c0);
+      const tCol = `rgb(${tc[0]}, ${tc[1]}, ${tc[2]})`;
+      const b1 = `rgb(${Math.round(c0[0] * 0.44 + 10)}, ${Math.round(c0[1] * 0.44 + 10)}, ${Math.round(c0[2] * 0.44 + 14)})`;
+      const b2 = `rgb(${Math.round(c3[0] * 0.34 + 8)}, ${Math.round(c3[1] * 0.34 + 8)}, ${Math.round(c3[2] * 0.34 + 12)})`;
+      miniEl.style.setProperty('--qusa-mini-title-color', tCol);
+      miniEl.style.setProperty('--qusa-mini-bg-1', b1);
+      miniEl.style.setProperty('--qusa-mini-bg-2', b2);
+      miniEl.style.setProperty('--qusa-mini-glow', `rgba(${c0[0]}, ${c0[1]}, ${c0[2]}, 0.34)`);
+      window.__qusaMiniPaletteCss = { titleColor: tCol, bg1: b1, bg2: b2 };
+      if (typeof window.__qusaPushNativeMiniState === 'function') {
+        window.__qusaPushNativeMiniState();
+      }
+    }
   };
 
   const extractCoverPalette = (dataUrl) => {
@@ -20071,68 +21304,578 @@ function installMusicIsland() {
     ctxMenu.style.top = `${Math.round(ly)}px`;
   });
 
-  // --- Layout & Positioning for Bigger Island ---
+  // --- Layout, Drag, Edge-Resize, Context Menu & Floating Mini-Player State ---
+  const ISLAND_LAYOUT_KEY = 'qusa_island_layout_v1';
+  const loadIslandLayout = () => {
+    try {
+      const parsed = JSON.parse(localStorage.getItem(ISLAND_LAYOUT_KEY) || '{}');
+      return {
+        anchor: ['center', 'left', 'right', 'custom'].includes(parsed.anchor) ? parsed.anchor : 'center',
+        x: typeof parsed.x === 'number' && Number.isFinite(parsed.x) ? parsed.x : null,
+        width: typeof parsed.width === 'number' && Number.isFinite(parsed.width) ? Math.max(130, Math.min(2400, parsed.width)) : null,
+        miniOpen: Boolean(parsed.miniOpen),
+        miniX: typeof parsed.miniX === 'number' && Number.isFinite(parsed.miniX) ? parsed.miniX : null,
+        miniY: typeof parsed.miniY === 'number' && Number.isFinite(parsed.miniY) ? parsed.miniY : null,
+        miniW: typeof parsed.miniW === 'number' && Number.isFinite(parsed.miniW) ? Math.max(150, Math.min(560, parsed.miniW)) : 216,
+        miniH: typeof parsed.miniH === 'number' && Number.isFinite(parsed.miniH) ? Math.max(150, Math.min(420, parsed.miniH)) : 216,
+      };
+    } catch {
+      return { anchor: 'center', x: null, width: null, miniOpen: false, miniX: null, miniY: null, miniW: 216, miniH: 216 };
+    }
+  };
+  let islandLayout = loadIslandLayout();
+  const saveIslandLayout = () => {
+    try { localStorage.setItem(ISLAND_LAYOUT_KEY, JSON.stringify(islandLayout)); } catch {}
+  };
+  let islandSuppressClickUntil = 0;
+  let lastMiniTrackKey = '';
+  let lastMiniCoverSrc = '';
+  let pendingCoverSwipeDir = 'next';
+  let miniCloseTimer = null;
+
+  const closeIslandCtxMenu = () => {
+    if (islandCtxMenu) islandCtxMenu.classList.remove('open');
+  };
+
+  const tagNativeWindowControls = () => {
+    const winW = window.innerWidth || 1280;
+    const candidates = document.querySelectorAll('div, nav, header');
+    for (const el of candidates) {
+      if (el.closest('#qusa-music-app, #qusa-music-fullscreen, #qusa-music-island, #qusa-music-mini, #qusa-theme-modal, #qusa-pets-modal')) continue;
+      if (el.getAttribute('data-qusa-native-wc') === '1') continue;
+      const cs = getComputedStyle(el);
+      if (cs.position !== 'fixed') continue;
+      const r = el.getBoundingClientRect();
+      if (r.width < 70 || r.width > 240 || r.height < 20 || r.height > 46) continue;
+      if (r.top > 48 || r.right < winW - 18) continue;
+      const btns = el.querySelectorAll('button, [role="button"]');
+      if (btns.length >= 2 && btns.length <= 5) {
+        el.setAttribute('data-qusa-native-wc', '1');
+      }
+    }
+  };
+
+  const syncIslandPushState = (visible) => {
+    if (!document.body) return;
+    tagNativeWindowControls();
+    const inMusicApp = document.body.hasAttribute('data-qusa-music-app-open');
+    const shouldPush = Boolean(visible) && !islandLayout.miniOpen && !inMusicApp;
+    if (shouldPush) document.body.setAttribute('data-qusa-island-push', '1');
+    else document.body.removeAttribute('data-qusa-island-push');
+  };
+
+  const canonicalCoverUrl = (u) => {
+    const s = u || '';
+    return /^https?:\/\//i.test(s) ? s.replace(/\/(200x200|300x300|400x400)(\b|$)/i, '/1000x1000$2') : s;
+  };
+  let usingNativeOsMini = false;
+  const buildNativeMiniStatePayload = (activeCover) => {
+    const pal = window.__qusaMiniPaletteCss || {};
+    const fallbackCover = (hdCoverForTrackKey === lastTrackKey && hdCoverDataUrl)
+      ? hdCoverDataUrl
+      : canonicalCoverUrl(currentState.thumb);
+    const cover = canonicalCoverUrl(activeCover || fallbackCover || '');
+    return {
+      title: currentState.title || currentState.artist || 'Нет трека',
+      artist: currentState.artist || 'Неизвестный исполнитель',
+      artistAvatar: currentState.artistAvatar || cover,
+      thumb: cover,
+      playing: Boolean(currentState.playing),
+      isInternal: Boolean(currentState.isInternal),
+      shuffle: Boolean(currentState.shuffle),
+      repeatMode: currentState.repeatMode || 'ALL',
+      titleColor: pal.titleColor || '#93c5fd',
+      bg1: pal.bg1 || '#1e293b',
+      bg2: pal.bg2 || '#0f172a',
+      swipeDir: pendingCoverSwipeDir,
+    };
+  };
+  window.__qusaPushNativeMiniState = (activeCover) => {
+    if (!usingNativeOsMini || !islandLayout.miniOpen) return;
+    try {
+      if (window.qusaBridge && typeof window.qusaBridge.miniPlayerState === 'function') {
+        void window.qusaBridge.miniPlayerState(buildNativeMiniStatePayload(activeCover));
+      }
+    } catch {}
+  };
+
+  if (window.qusaBridge && typeof window.qusaBridge.onMiniPlayerControl === 'function') {
+    window.qusaBridge.onMiniPlayerControl((act) => {
+      if (act === 'prev') pendingCoverSwipeDir = 'prev';
+      else if (act === 'next') pendingCoverSwipeDir = 'next';
+      sendControl(act);
+    });
+  }
+  if (window.qusaBridge && typeof window.qusaBridge.onMiniPlayerClosed === 'function') {
+    window.qusaBridge.onMiniPlayerClosed(() => {
+      usingNativeOsMini = false;
+      islandLayout.miniOpen = false;
+      saveIslandLayout();
+      miniEl.classList.remove('open', 'closing');
+      island.classList.remove('mini-hidden');
+      syncIslandPushState(Boolean(currentState.hasMedia));
+      updateMusicIslandLayout();
+    });
+  }
+
+  const applyMiniGeometry = () => {
+    if (!miniEl) return;
+    const winW = window.innerWidth || 1280;
+    const winH = window.innerHeight || 720;
+    const w = Math.max(150, Math.min(Math.min(560, winW - 24), islandLayout.miniW || 216));
+    const h = Math.max(150, Math.min(Math.min(420, winH - 24), islandLayout.miniH || 216));
+    let x = islandLayout.miniX !== null ? islandLayout.miniX : Math.round(winW - w - 24);
+    let y = islandLayout.miniY !== null ? islandLayout.miniY : Math.round(winH - h - 24);
+    x = Math.max(8, Math.min(winW - w - 8, x));
+    y = Math.max(8, Math.min(winH - h - 8, y));
+    islandLayout.miniX = Math.round(x);
+    islandLayout.miniY = Math.round(y);
+    islandLayout.miniW = Math.round(w);
+    islandLayout.miniH = Math.round(h);
+    miniEl.style.left = `${islandLayout.miniX}px`;
+    miniEl.style.top = `${islandLayout.miniY}px`;
+    miniEl.style.width = `${islandLayout.miniW}px`;
+    miniEl.style.height = `${islandLayout.miniH}px`;
+    miniEl.style.setProperty('--qusa-mini-h', `${islandLayout.miniH}px`);
+    const isWide = islandLayout.miniW > islandLayout.miniH * 1.16;
+    miniEl.setAttribute('data-wide', isWide ? '1' : '0');
+  };
+
+  const setMiniOpen = (next, dropX, dropY) => {
+    const want = Boolean(next) && Boolean(currentState.hasMedia);
+    if (miniCloseTimer) { clearTimeout(miniCloseTimer); miniCloseTimer = null; }
+    if (want) {
+      setPopoverOpen(false);
+      closeIslandCtxMenu();
+      islandLayout.miniOpen = true;
+      if (typeof dropX === 'number' && typeof dropY === 'number') {
+        const w = islandLayout.miniW || 216;
+        islandLayout.miniX = Math.round(dropX - w / 2);
+        islandLayout.miniY = Math.round(Math.max(16, dropY));
+      }
+      saveIslandLayout();
+      applyMiniGeometry();
+      island.classList.add('mini-hidden');
+      syncIslandPushState(false);
+
+      // Prefer TRUE OS-level Always-On-Top Desktop Window (visible everywhere on Windows, even when Antigravity is minimized!)
+      const hasNativeApi = Boolean(window.qusaBridge && typeof window.qusaBridge.miniPlayerOpen === 'function');
+      if (hasNativeApi) {
+        const dpr = window.devicePixelRatio || 1;
+        const scrX = Math.round(((window.screenX || 0) + (islandLayout.miniX || 120)) * dpr);
+        const scrY = Math.round(((window.screenY || 0) + (islandLayout.miniY || 120)) * dpr);
+        window.qusaBridge.miniPlayerOpen({
+          x: scrX,
+          y: scrY,
+          width: islandLayout.miniW || 216,
+          height: islandLayout.miniH || 216,
+          state: buildNativeMiniStatePayload(),
+        }).then((res) => {
+          if (res && res.ok && res.native) {
+            usingNativeOsMini = true;
+            miniEl.classList.remove('open', 'closing');
+            window.__qusaPushNativeMiniState();
+          } else {
+            usingNativeOsMini = false;
+            miniEl.classList.remove('closing');
+            requestAnimationFrame(() => miniEl.classList.add('open'));
+            if (!window.__qusaWarnedOldMiniHost) {
+              window.__qusaWarnedOldMiniHost = true;
+              try { showToast('Для системного мини-плеера обнови Antigravity_Rust_Setup.exe'); } catch {}
+            }
+          }
+        }).catch(() => {
+          usingNativeOsMini = false;
+          miniEl.classList.remove('closing');
+          requestAnimationFrame(() => miniEl.classList.add('open'));
+          if (!window.__qusaWarnedOldMiniHost) {
+            window.__qusaWarnedOldMiniHost = true;
+            try { showToast('Для системного мини-плеера обнови Antigravity_Rust_Setup.exe'); } catch {}
+          }
+        });
+      } else {
+        usingNativeOsMini = false;
+        miniEl.classList.remove('closing');
+        requestAnimationFrame(() => miniEl.classList.add('open'));
+      }
+    } else {
+      const wasOpen = islandLayout.miniOpen || miniEl.classList.contains('open') || usingNativeOsMini;
+      islandLayout.miniOpen = false;
+      saveIslandLayout();
+      if (usingNativeOsMini) {
+        usingNativeOsMini = false;
+        try { window.qusaBridge && window.qusaBridge.miniPlayerClose && window.qusaBridge.miniPlayerClose(); } catch {}
+      }
+      if (wasOpen && miniEl.classList.contains('open')) {
+        miniEl.classList.add('closing');
+        miniEl.classList.remove('open');
+        miniCloseTimer = setTimeout(() => {
+          miniEl.classList.remove('closing');
+          miniCloseTimer = null;
+        }, 270);
+      } else {
+        miniEl.classList.remove('open', 'closing');
+      }
+      island.classList.remove('mini-hidden');
+      syncIslandPushState(Boolean(currentState.hasMedia));
+      updateMusicIslandLayout();
+    }
+  };
+
+  let miniCoverCleanupTimer = null;
+  let currentMiniCoverImg = null;
+  const updateMiniCoverWithSwipe = (srcUrl, isNewTrack, isHdUpgrade) => {
+    const stage = document.getElementById('qusa-mm-cover-stage');
+    const fb = document.getElementById('qusa-mm-cover-fallback');
+    if (!stage) return;
+    if (!srcUrl) {
+      if (miniCoverCleanupTimer) { clearTimeout(miniCoverCleanupTimer); miniCoverCleanupTimer = null; }
+      stage.querySelectorAll('img.qusa-mm-cover-img').forEach((im) => im.remove());
+      currentMiniCoverImg = null;
+      if (fb) fb.style.display = 'flex';
+      lastMiniCoverSrc = '';
+      return;
+    }
+    if (srcUrl === lastMiniCoverSrc && !isNewTrack && currentMiniCoverImg && currentMiniCoverImg.isConnected) return;
+    lastMiniCoverSrc = srcUrl;
+    if (fb) fb.style.display = 'none';
+    if (miniCoverCleanupTimer) { clearTimeout(miniCoverCleanupTimer); miniCoverCleanupTimer = null; }
+
+    if ((!isNewTrack || isHdUpgrade) && currentMiniCoverImg && currentMiniCoverImg.isConnected) {
+      stage.querySelectorAll('img.qusa-mm-cover-img').forEach((im) => { if (im !== currentMiniCoverImg) im.remove(); });
+      if (currentMiniCoverImg.src !== srcUrl) currentMiniCoverImg.src = srcUrl;
+      return;
+    }
+
+    const prevImg = (currentMiniCoverImg && currentMiniCoverImg.isConnected)
+      ? currentMiniCoverImg
+      : stage.querySelector('img.qusa-mm-cover-img:last-of-type');
+    stage.querySelectorAll('img.qusa-mm-cover-img').forEach((im) => { if (im !== prevImg) im.remove(); });
+
+    const nextImg = document.createElement('img');
+    nextImg.className = 'qusa-mm-cover-img';
+    nextImg.src = srcUrl;
+    nextImg.alt = '';
+    currentMiniCoverImg = nextImg;
+
+    if (isNewTrack && prevImg && !isHdUpgrade) {
+      const dir = pendingCoverSwipeDir === 'prev' ? 'prev' : 'next';
+      pendingCoverSwipeDir = 'next';
+      prevImg.classList.remove('qusa-mm-anim-next-in', 'qusa-mm-anim-prev-in');
+      prevImg.classList.add(dir === 'prev' ? 'qusa-mm-anim-prev-out' : 'qusa-mm-anim-next-out');
+      nextImg.classList.add(dir === 'prev' ? 'qusa-mm-anim-prev-in' : 'qusa-mm-anim-next-in');
+      stage.appendChild(nextImg);
+      miniCoverCleanupTimer = setTimeout(() => {
+        miniCoverCleanupTimer = null;
+        stage.querySelectorAll('img.qusa-mm-cover-img').forEach((im) => {
+          if (im !== currentMiniCoverImg) im.remove();
+        });
+        if (currentMiniCoverImg) currentMiniCoverImg.classList.remove('qusa-mm-anim-next-in', 'qusa-mm-anim-prev-in');
+      }, 390);
+    } else {
+      if (prevImg) prevImg.remove();
+      stage.appendChild(nextImg);
+    }
+  };
+
   const updateMusicIslandLayout = () => {
     if (!island) return;
     const winW = window.innerWidth || 1280;
-    const centerX = winW / 2;
-    let leftBarrier = 0;
-    let rightBarrier = winW;
-
-    const wc = document.getElementById('qusa-win-controls');
-    if (wc) {
-      const r = wc.getBoundingClientRect();
-      if (r.width > 0 && r.left > centerX) rightBarrier = Math.min(rightBarrier, r.left);
-    }
-
-    const topItems = document.querySelectorAll('header button, header a, [role="menubar"] > *, [role="menuitem"], [class*="titlebar"] button, [class*="TitleBar"] button, [class*="menubar"] button, [class*="MenuBar"] button, [class*="menubar"] [role="button"]');
-    for (const el of topItems) {
-      if (el.closest('#qusa-music-island, #qusa-music-popover, #qusa-music-fullscreen')) continue;
-      const r = el.getBoundingClientRect();
-      if (r.width <= 0 || r.height <= 0 || r.top > 38 || r.bottom < 2) continue;
-      if (r.right <= centerX + 10) {
-        if (r.right > leftBarrier) leftBarrier = r.right;
-      } else if (r.left >= centerX - 10) {
-        if (r.left < rightBarrier) rightBarrier = r.left;
+    const popW = 296;
+    const hasCustomW = islandLayout.width !== null;
+    island.classList.toggle('custom-width', hasCustomW);
+    if (hasCustomW) {
+      island.style.width = `${Math.round(Math.min(winW - 24, islandLayout.width))}px`;
+      island.classList.remove('compact');
+    } else {
+      island.style.removeProperty('width');
+      const tight = winW < 520;
+      const wasCompact = island.classList.contains('compact');
+      island.classList.toggle('compact', tight);
+      if (wasCompact && !tight && typeof window.__qusaRefreshMusicIslandText === 'function') {
+        requestAnimationFrame(() => window.__qusaRefreshMusicIslandText());
       }
     }
-    if (leftBarrier < 40) {
-      document.querySelectorAll('div, span, button').forEach((el) => {
-        if (el.children.length > 0 || el.closest('#qusa-music-island, #qusa-music-popover, #qusa-music-fullscreen, [data-qusa-sidebar="1"]')) return;
-        const r = el.getBoundingClientRect();
-        if (r.width <= 0 || r.height <= 0 || r.top > 30 || r.bottom > 38 || r.right > centerX) return;
-        const t = (el.textContent || '').trim();
-        if (/^(Antigravity|Проекты|Вид|Окно|Workspaces?|Projects?|View|Window|File|Edit|Help)$/i.test(t)) {
-          if (r.right > leftBarrier) leftBarrier = r.right;
-        }
-      });
-    }
 
-    const halfNeeded = 136;
-    const tight = winW < 800 || (leftBarrier > centerX - halfNeeded) || (rightBarrier < centerX + halfNeeded);
-    const wasCompact = island.classList.contains('compact');
-    island.classList.toggle('compact', tight);
-    if (wasCompact && !tight && typeof window.__qusaRefreshMusicIslandText === 'function') {
-      requestAnimationFrame(() => window.__qusaRefreshMusicIslandText());
-    }
-
-    const popW = 296;
-    if (tight) {
-      const baseLeft = leftBarrier > 30 ? Math.round(leftBarrier + 10) : 210;
-      const compactLeft = Math.max(10, Math.min(Math.round(rightBarrier - 38), baseLeft));
-      island.style.left = `${compactLeft}px`;
-      island.style.top = '3px';
-      popover.style.top = '3px';
-      const clampedPopLeft = Math.max(popW / 2 + 10, Math.min(winW - popW / 2 - 10, compactLeft + 15));
-      popover.style.left = `${Math.round(clampedPopLeft)}px`;
-    } else {
+    const islW = island.offsetWidth || (hasCustomW ? islandLayout.width : 240);
+    let anchorCenterX = winW / 2;
+    if (islandLayout.anchor === 'center') {
+      island.classList.remove('custom-pos');
       island.style.left = '50%';
-      island.style.top = '3px';
-      popover.style.top = '3px';
-      const clampedLeft = Math.max(popW / 2 + 10, Math.min(winW - popW / 2 - 10, centerX));
-      popover.style.left = `${Math.round(clampedLeft)}px`;
+      anchorCenterX = winW / 2;
+    } else if (islandLayout.anchor === 'left') {
+      island.classList.add('custom-pos');
+      const lx = 14;
+      island.style.left = `${lx}px`;
+      anchorCenterX = lx + islW / 2;
+    } else if (islandLayout.anchor === 'right') {
+      island.classList.add('custom-pos');
+      const lx = Math.max(14, Math.round(winW - islW - 14));
+      island.style.left = `${lx}px`;
+      anchorCenterX = lx + islW / 2;
+    } else {
+      island.classList.add('custom-pos');
+      const lx = Math.max(10, Math.min(Math.round(winW - islW - 10), Math.round(islandLayout.x ?? (winW - islW) / 2)));
+      islandLayout.x = lx;
+      island.style.left = `${lx}px`;
+      anchorCenterX = lx + islW / 2;
+    }
+    island.style.top = '3px';
+    popover.style.top = '3px';
+    const clampedPopLeft = Math.max(popW / 2 + 10, Math.min(winW - popW / 2 - 10, anchorCenterX));
+    popover.style.left = `${Math.round(clampedPopLeft)}px`;
+
+    if (islandLayout.miniOpen && currentState.hasMedia) {
+      applyMiniGeometry();
     }
   };
+
+  // --- Dynamic Island Drag (horizontal anywhere + pull down -> Mini-Player!) & Left/Right Edge Resize ---
+  island.addEventListener('pointerdown', (e) => {
+    if (e.button !== 0) return;
+    const resizer = e.target && e.target.closest ? e.target.closest('.qusa-mi-resizer') : null;
+    const rect = island.getBoundingClientRect();
+    const startX = e.clientX;
+    const startY = e.clientY;
+    const startLeft = rect.left;
+    const startW = rect.width;
+
+    if (resizer) {
+      e.preventDefault();
+      e.stopPropagation();
+      const side = resizer.getAttribute('data-side');
+      island.classList.add('dragging', 'custom-width', 'custom-pos');
+      islandLayout.anchor = 'custom';
+      islandLayout.x = Math.round(startLeft);
+      island.style.left = `${islandLayout.x}px`;
+      island.style.width = `${Math.round(startW)}px`;
+
+      const onMove = (ev) => {
+        const dx = ev.clientX - startX;
+        const winW = window.innerWidth || 1280;
+        const maxW = Math.max(560, winW - 24);
+        let nextW = startW;
+        let nextL = startLeft;
+        if (side === 'right') {
+          nextW = Math.max(130, Math.min(Math.min(maxW, winW - startLeft - 10), startW + dx));
+        } else {
+          const maxGrow = startLeft - 10;
+          const delta = Math.max(-maxGrow, Math.min(startW - 130, dx));
+          nextL = startLeft + delta;
+          nextW = Math.min(maxW, startW - delta);
+        }
+        islandLayout.x = Math.round(nextL);
+        islandLayout.width = Math.round(nextW);
+        island.style.left = `${islandLayout.x}px`;
+        island.style.width = `${islandLayout.width}px`;
+      };
+      const onUp = () => {
+        window.removeEventListener('pointermove', onMove);
+        window.removeEventListener('pointerup', onUp);
+        island.classList.remove('dragging');
+        islandSuppressClickUntil = Date.now() + 260;
+        saveIslandLayout();
+        updateMusicIslandLayout();
+        lastRenderedIslandText = null;
+        islandLyricIdx = -1;
+        if (typeof window.__qusaRefreshMusicIslandText === 'function') {
+          requestAnimationFrame(() => window.__qusaRefreshMusicIslandText());
+        }
+      };
+      window.addEventListener('pointermove', onMove);
+      window.addEventListener('pointerup', onUp);
+      return;
+    }
+
+    // Main island body: hold & drag left/right anywhere along top bar, OR pull down > 42px -> Mini-Player!
+    let dragged = false;
+    let pulledDown = false;
+    const onMove = (ev) => {
+      const dx = ev.clientX - startX;
+      const dy = ev.clientY - startY;
+      if (!dragged && Math.hypot(dx, dy) < 6) return;
+      if (!dragged) {
+        dragged = true;
+        closeIslandCtxMenu();
+        setPopoverOpen(false);
+        island.classList.add('dragging', 'custom-pos');
+      }
+      const winW = window.innerWidth || 1280;
+      const nextL = Math.max(10, Math.min(winW - startW - 10, startLeft + dx));
+      islandLayout.anchor = 'custom';
+      islandLayout.x = Math.round(nextL);
+      island.style.left = `${islandLayout.x}px`;
+
+      if (dy > 12) {
+        const pullY = Math.min(54, dy - 8);
+        island.style.transform = `translateY(${Math.round(pullY)}px) scale(${(1 + Math.min(0.14, pullY / 380)).toFixed(3)})`;
+        if (dy >= 46) {
+          pulledDown = true;
+          onUp(ev);
+        }
+      } else {
+        island.style.removeProperty('transform');
+      }
+    };
+    const onUp = (ev) => {
+      window.removeEventListener('pointermove', onMove);
+      window.removeEventListener('pointerup', onUp);
+      island.classList.remove('dragging');
+      island.style.removeProperty('transform');
+      if (dragged) {
+        islandSuppressClickUntil = Date.now() + 280;
+        if (pulledDown || (ev && (ev.clientY - startY) >= 38)) {
+          setMiniOpen(true, ev ? ev.clientX : startX, ev ? ev.clientY : 52);
+        } else {
+          saveIslandLayout();
+          updateMusicIslandLayout();
+        }
+      }
+    };
+    window.addEventListener('pointermove', onMove);
+    window.addEventListener('pointerup', onUp);
+  });
+
+  // --- Dynamic Island Right-Click Context Menu (Left / Center / Right / Mini-Player / Reset if modified!) ---
+  island.addEventListener('contextmenu', (e) => {
+    e.preventDefault();
+    e.stopPropagation();
+    setPopoverOpen(false);
+    const isModified = islandLayout.anchor !== 'center' || islandLayout.width !== null;
+    islandCtxMenu.innerHTML = `
+      <button type="button" class="qusa-ictx-item" data-act="pos-left">
+        <span>Слева</span>
+        <span>${islandLayout.anchor === 'left' ? '✓' : ''}</span>
+      </button>
+      <button type="button" class="qusa-ictx-item" data-act="pos-center">
+        <span>По центру</span>
+        <span>${islandLayout.anchor === 'center' ? '✓' : ''}</span>
+      </button>
+      <button type="button" class="qusa-ictx-item" data-act="pos-right">
+        <span>Справа</span>
+        <span>${islandLayout.anchor === 'right' ? '✓' : ''}</span>
+      </button>
+      <div class="qusa-ictx-sep"></div>
+      <button type="button" class="qusa-ictx-item" data-act="open-mini">
+        <span>Мини-режим музыки</span>
+        <span>↘</span>
+      </button>
+      ${isModified ? `
+        <div class="qusa-ictx-sep"></div>
+        <button type="button" class="qusa-ictx-item accent" data-act="reset">
+          <span>Вернуть</span>
+          <span>↺</span>
+        </button>
+      ` : ''}
+    `;
+    islandCtxMenu.querySelectorAll('.qusa-ictx-item').forEach((btn) => {
+      btn.addEventListener('click', (ev) => {
+        ev.stopPropagation();
+        const act = btn.getAttribute('data-act');
+        if (act === 'pos-left') { islandLayout.anchor = 'left'; islandLayout.x = null; }
+        else if (act === 'pos-center') { islandLayout.anchor = 'center'; islandLayout.x = null; }
+        else if (act === 'pos-right') { islandLayout.anchor = 'right'; islandLayout.x = null; }
+        else if (act === 'reset') { islandLayout.anchor = 'center'; islandLayout.x = null; islandLayout.width = null; }
+        else if (act === 'open-mini') { closeIslandCtxMenu(); setMiniOpen(true); return; }
+        saveIslandLayout();
+        closeIslandCtxMenu();
+        updateMusicIslandLayout();
+        lastRenderedIslandText = null;
+        islandLyricIdx = -1;
+        if (typeof window.__qusaRefreshMusicIslandText === 'function') {
+          requestAnimationFrame(() => window.__qusaRefreshMusicIslandText());
+        }
+      });
+    });
+    islandCtxMenu.classList.add('open');
+    const mw = islandCtxMenu.offsetWidth || 184;
+    const mh = islandCtxMenu.offsetHeight || 160;
+    const lx = Math.min(window.innerWidth - mw - 10, Math.max(10, e.clientX));
+    const ly = Math.min(window.innerHeight - mh - 10, Math.max(10, e.clientY + 6));
+    islandCtxMenu.style.left = `${Math.round(lx)}px`;
+    islandCtxMenu.style.top = `${Math.round(ly)}px`;
+  });
+
+  // --- Floating Mini-Player Interactions: 6-Dot Drag, Close X, 8-Edge Resize, Playback Controls ---
+  document.getElementById('qusa-mm-close')?.addEventListener('click', (e) => {
+    e.preventDefault();
+    e.stopPropagation();
+    setMiniOpen(false);
+  });
+  document.getElementById('qusa-mm-drag')?.addEventListener('pointerdown', (e) => {
+    if (e.button !== 0) return;
+    e.preventDefault();
+    e.stopPropagation();
+    const startX = e.clientX;
+    const startY = e.clientY;
+    const rect = miniEl.getBoundingClientRect();
+    const baseL = rect.left;
+    const baseT = rect.top;
+    miniEl.classList.add('dragging');
+    const onMove = (ev) => {
+      const winW = window.innerWidth || 1280;
+      const winH = window.innerHeight || 720;
+      const nx = Math.max(8, Math.min(winW - rect.width - 8, baseL + (ev.clientX - startX)));
+      const ny = Math.max(8, Math.min(winH - rect.height - 8, baseT + (ev.clientY - startY)));
+      islandLayout.miniX = Math.round(nx);
+      islandLayout.miniY = Math.round(ny);
+      miniEl.style.left = `${islandLayout.miniX}px`;
+      miniEl.style.top = `${islandLayout.miniY}px`;
+    };
+    const onUp = () => {
+      window.removeEventListener('pointermove', onMove);
+      window.removeEventListener('pointerup', onUp);
+      miniEl.classList.remove('dragging');
+      saveIslandLayout();
+    };
+    window.addEventListener('pointermove', onMove);
+    window.addEventListener('pointerup', onUp);
+  });
+  miniEl.querySelectorAll('.qusa-mm-rz').forEach((handle) => {
+    handle.addEventListener('pointerdown', (e) => {
+      if (e.button !== 0) return;
+      e.preventDefault();
+      e.stopPropagation();
+      const dir = handle.getAttribute('data-dir') || '';
+      const startX = e.clientX;
+      const startY = e.clientY;
+      const rect = miniEl.getBoundingClientRect();
+      const sL = rect.left, sT = rect.top, sW = rect.width, sH = rect.height;
+      miniEl.classList.add('dragging');
+      const onMove = (ev) => {
+        const dx = ev.clientX - startX;
+        const dy = ev.clientY - startY;
+        const winW = window.innerWidth || 1280;
+        const winH = window.innerHeight || 720;
+        let nL = sL, nT = sT, nW = sW, nH = sH;
+        if (dir.includes('e')) nW = Math.max(150, Math.min(Math.min(560, winW - sL - 8), sW + dx));
+        if (dir.includes('s')) nH = Math.max(150, Math.min(Math.min(420, winH - sT - 8), sH + dy));
+        if (dir.includes('w')) {
+          const d = Math.max(-(sL - 8), Math.min(sW - 150, dx));
+          nL = sL + d;
+          nW = Math.min(560, sW - d);
+        }
+        if (dir.includes('n')) {
+          const d = Math.max(-(sT - 8), Math.min(sH - 150, dy));
+          nT = sT + d;
+          nH = Math.min(420, sH - d);
+        }
+        islandLayout.miniX = Math.round(nL);
+        islandLayout.miniY = Math.round(nT);
+        islandLayout.miniW = Math.round(nW);
+        islandLayout.miniH = Math.round(nH);
+        applyMiniGeometry();
+      };
+      const onUp = () => {
+        window.removeEventListener('pointermove', onMove);
+        window.removeEventListener('pointerup', onUp);
+        miniEl.classList.remove('dragging');
+        saveIslandLayout();
+      };
+      window.addEventListener('pointermove', onMove);
+      window.addEventListener('pointerup', onUp);
+    });
+  });
 
   // --- Render Live State ---
   const renderState = (state) => {
@@ -20146,6 +21889,7 @@ function installMusicIsland() {
           artist: String(state.artist || '').trim(),
           owner: String(state.owner || '').trim(),
           thumb: String(state.thumb || ''),
+          artistAvatar: String(state.artistAvatar || ''),
           position: Number(state.position) || 0,
           duration: Number(state.duration) || 0,
           playbackRate: Number(state.playbackRate) || 1.0,
@@ -20158,10 +21902,17 @@ function installMusicIsland() {
           updatedAtMs: Number(state.updatedAtMs) || 0,
           polledAtMs: Number(state.polledAtMs) || Date.now(),
         }
-      : { hasMedia: false, isInternal: false, playing: false, title: '', artist: '', owner: '', thumb: '', position: 0, duration: 0, playbackRate: 1.0, liked: false, shuffle: false, repeatMode: 'ALL', smartMode: 'dislike', inPlaylist: false, playlistName: '', updatedAtMs: 0, polledAtMs: Date.now() };
+      : { hasMedia: false, isInternal: false, playing: false, title: '', artist: '', owner: '', thumb: '', artistAvatar: '', position: 0, duration: 0, playbackRate: 1.0, liked: false, shuffle: false, repeatMode: 'ALL', smartMode: 'dislike', inPlaylist: false, playlistName: '', updatedAtMs: 0, polledAtMs: Date.now() };
 
     if (!currentState.hasMedia) {
-      island.classList.remove('visible', 'playing', 'paused', 'real-viz');
+      island.classList.remove('visible', 'playing', 'paused', 'real-viz', 'mini-hidden');
+      miniEl.classList.remove('open', 'closing');
+      if (usingNativeOsMini) {
+        usingNativeOsMini = false;
+        try { window.qusaBridge && window.qusaBridge.miniPlayerClose && window.qusaBridge.miniPlayerClose(); } catch {}
+      }
+      closeIslandCtxMenu();
+      syncIslandPushState(false);
       setPopoverOpen(false);
       setFullscreenOpen(false);
       // Release loopback capture stream & AudioContext cleanly when media stops
@@ -20186,6 +21937,11 @@ function installMusicIsland() {
     }
 
     island.classList.add('visible');
+    island.classList.toggle('mini-hidden', Boolean(islandLayout.miniOpen));
+    if (islandLayout.miniOpen && !usingNativeOsMini && !miniEl.classList.contains('open') && !miniEl.classList.contains('closing')) {
+      setMiniOpen(true);
+    }
+    syncIslandPushState(true);
     island.classList.toggle('playing', currentState.playing);
     island.classList.toggle('paused', !currentState.playing);
     fs.classList.toggle('paused', !currentState.playing);
@@ -20193,7 +21949,8 @@ function installMusicIsland() {
     const displayTitle = currentState.title || currentState.artist;
     island.title = currentState.artist ? `${displayTitle} — ${currentState.artist}` : displayTitle;
 
-    const applyCoverImages = (srcUrl, isHdUpgrade) => {
+    const applyCoverImages = (srcUrl, isHdUpgrade, isTrackChangeForMini) => {
+      updateMiniCoverWithSwipe(srcUrl, Boolean(isTrackChangeForMini), Boolean(isHdUpgrade));
       if (srcUrl === lastRenderedThumb) return;
       lastRenderedThumb = srcUrl;
       extractCoverPalette(srcUrl);
@@ -20230,28 +21987,72 @@ function installMusicIsland() {
       setCoverImg(fsCover);
     };
 
-    // Fetch lyrics & snap smooth playback clock when track changes + strict 1000x1000 HD cover upgrade (Deezer/iTunes strict match ONLY!)
+    // Fetch lyrics & snap smooth playback clock when track changes.
+    // Never overwrite official Qusa Music http(s) track covers with iTunes/Deezer guesses!
+    const rawThumb = currentState.thumb || '';
+    const isHttpCover = /^https?:\/\//i.test(rawThumb);
+    const nativeThumb = isHttpCover
+      ? rawThumb.replace(/\/(200x200|300x300|400x400)(\b|$)/i, '/1000x1000$2')
+      : rawThumb;
     const trackKey = `${currentState.artist}|${currentState.title}`;
     const isNewTrack = trackKey !== lastTrackKey;
+    const isMiniNewTrack = trackKey !== lastMiniTrackKey;
+    if (isMiniNewTrack) lastMiniTrackKey = trackKey;
     syncSmoothClockFromServer(currentState, isNewTrack);
     if (isNewTrack) {
       lastTrackKey = trackKey;
       hdCoverForTrackKey = '';
       hdCoverDataUrl = '';
       loadLyricsForTrack(currentState.title, currentState.artist, currentState.duration, trackKey);
-      if (window.qusaBridge && typeof window.qusaBridge.getHdCover === 'function' && currentState.title) {
+      // Only fetch HD cover via iTunes/Deezer for external SMTC players with low-res/missing thumbnails
+      if (!isHttpCover && window.qusaBridge && typeof window.qusaBridge.getHdCover === 'function' && currentState.title) {
         window.qusaBridge.getHdCover({ title: currentState.title, artist: currentState.artist }).then((res) => {
           if (lastTrackKey === trackKey && res && res.ok && res.dataUrl) {
             hdCoverForTrackKey = trackKey;
             hdCoverDataUrl = res.dataUrl;
-            applyCoverImages(res.dataUrl, true);
+            applyCoverImages(res.dataUrl, true, false);
           }
         }).catch(() => {});
       }
     }
 
-    const activeCoverSrc = (hdCoverForTrackKey === trackKey && hdCoverDataUrl) ? hdCoverDataUrl : currentState.thumb;
-    applyCoverImages(activeCoverSrc, false);
+    const activeCoverSrc = (!isHttpCover && hdCoverForTrackKey === trackKey && hdCoverDataUrl) ? hdCoverDataUrl : nativeThumb;
+    applyCoverImages(activeCoverSrc, false, isMiniNewTrack);
+    if (usingNativeOsMini && islandLayout.miniOpen) {
+      window.__qusaPushNativeMiniState(activeCoverSrc);
+    }
+
+    // Sync Floating Mini-Player metadata & controls
+    const mmTitle = document.getElementById('qusa-mm-title');
+    const mmArtist = document.getElementById('qusa-mm-artist');
+    const mmAvatar = document.getElementById('qusa-mm-avatar');
+    const mmToggle = document.getElementById('qusa-mm-toggle');
+    const mmShuf = document.getElementById('qusa-mm-shuf');
+    const mmRep = document.getElementById('qusa-mm-rep');
+    if (mmTitle) mmTitle.textContent = displayTitle || 'Нет трека';
+    if (mmArtist) mmArtist.textContent = currentState.artist || 'Неизвестный исполнитель';
+    if (mmAvatar) {
+      const avSrc = currentState.artistAvatar || activeCoverSrc || '';
+      if (avSrc) {
+        if (mmAvatar.getAttribute('src') !== avSrc) mmAvatar.src = avSrc;
+        mmAvatar.style.display = 'block';
+      } else {
+        mmAvatar.style.display = 'none';
+      }
+    }
+    if (mmToggle) mmToggle.innerHTML = currentState.playing ? PAUSE_SVG : PLAY_SVG;
+    if (mmShuf) {
+      mmShuf.classList.toggle('active', Boolean(currentState.shuffle));
+      mmShuf.classList.toggle('off', !currentState.shuffle);
+      mmShuf.style.display = currentState.isInternal ? 'inline-flex' : 'none';
+    }
+    if (mmRep) {
+      const repM = currentState.repeatMode || 'ALL';
+      mmRep.innerHTML = repM === 'ONE' ? REP1_SVG : REP_SVG;
+      mmRep.classList.toggle('active', repM !== 'OFF');
+      mmRep.classList.toggle('off', repM === 'OFF');
+      mmRep.style.display = currentState.isInternal ? 'inline-flex' : 'none';
+    }
 
     // Update island title & marquee (> 10 chars always scrolls smoothly unless Island Lyrics mode is driving text!)
     const { islandLyrics } = getLyricsCfg();
@@ -20385,8 +22186,11 @@ function installMusicIsland() {
   bindProgressBarSeek(document.getElementById('qusa-fs-bar-hit'));
 
   island.addEventListener('click', (e) => {
+    if (Date.now() < islandSuppressClickUntil) return;
+    if (e.target && e.target.closest && e.target.closest('.qusa-mi-resizer')) return;
     e.preventDefault();
     e.stopPropagation();
+    closeIslandCtxMenu();
     ensureRealAudioVisualizer(true);
     setPopoverOpen(!popoverOpen);
   });
@@ -20428,11 +22232,13 @@ function installMusicIsland() {
     try { window.electronNative && window.electronNative.close(); } catch {}
   });
 
-  // Playback buttons (both Card & Fullscreen)
+  // Playback buttons (Card, Fullscreen & Floating Mini-Player)
   const bindCtrl = (id, act) => {
     document.getElementById(id)?.addEventListener('click', (e) => {
       e.preventDefault();
       e.stopPropagation();
+      if (act === 'prev') pendingCoverSwipeDir = 'prev';
+      else if (act === 'next') pendingCoverSwipeDir = 'next';
       sendControl(act);
     });
   };
@@ -20450,8 +22256,16 @@ function installMusicIsland() {
   bindCtrl('qusa-fs-rep', 'repeat');
   bindCtrl('qusa-fs-like', 'like');
   bindCtrl('qusa-fs-smart', 'smart-pl');
+  bindCtrl('qusa-mm-prev', 'prev');
+  bindCtrl('qusa-mm-toggle', 'toggle');
+  bindCtrl('qusa-mm-next', 'next');
+  bindCtrl('qusa-mm-shuf', 'shuffle');
+  bindCtrl('qusa-mm-rep', 'repeat');
 
   document.addEventListener('click', (e) => {
+    if (islandCtxMenu && islandCtxMenu.classList.contains('open') && (!e.target || !e.target.closest || !e.target.closest('#qusa-island-ctx-menu'))) {
+      closeIslandCtxMenu();
+    }
     if (ctxMenu.classList.contains('open') && (!e.target || !e.target.closest || !e.target.closest('#qusa-fs-ctx-menu'))) {
       closeCtxMenu();
     }
@@ -20461,6 +22275,7 @@ function installMusicIsland() {
   });
   document.addEventListener('keydown', (e) => {
     if (e.key === 'Escape') {
+      if (islandCtxMenu && islandCtxMenu.classList.contains('open')) { closeIslandCtxMenu(); return; }
       if (ctxMenu.classList.contains('open')) { closeCtxMenu(); return; }
       if (fullscreenOpen) { setFullscreenOpen(false); return; }
       if (popoverOpen) setPopoverOpen(false);
@@ -20528,10 +22343,10 @@ const QUSA_BOOT_SESSION_ID = 'sess_' + Date.now().toString(36) + '_' + Math.rand
 
 function getDefaultModelFamilySvg(origName) {
   const low = String(origName || '').toLowerCase();
-  if (low.includes('claude')) {
+  if (low.includes('claude') || /\b(opus|sonnet|haiku)\b/i.test(low)) {
     return '<svg viewBox="0 0 24 24" fill="currentColor" style="color:#d97757"><path d="M12 2l1.6 6.2 5.4-3.4-3.4 5.4L22 12l-6.4 1.8 3.4 5.4-5.4-3.4L12 22l-1.6-6.2-5.4 3.4 3.4-5.4L2 12l6.4-1.8-3.4-5.4 5.4 3.4L12 2z"/></svg>';
   }
-  if (low.includes('gemini')) {
+  if (low.includes('gemini') || /\b(neon|argon|hydrogen|carbon|helium|lithium|boron|thorium|krypton|xenon|flash)\b|неон|аргон|водород|карбон/i.test(low)) {
     return '<svg viewBox="0 0 24 24" fill="currentColor" style="color:#60a5fa"><path d="M12 2c.6 5.2 4.8 9.4 10 10-5.2.6-9.4 4.8-10 10-.6-5.2-4.8-9.4-10-10 5.2-.6 9.4-4.8 10-10z"/></svg>';
   }
   if (low.includes('orchestrator') || low.includes('оркестратор')) {
@@ -20540,11 +22355,36 @@ function getDefaultModelFamilySvg(origName) {
   return '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" style="color:#94a3b8"><circle cx="12" cy="12" r="7"/><circle cx="12" cy="12" r="2.5"/></svg>';
 }
 
-function getModelFamily(origName) {
-  const low = String(origName || '').toLowerCase();
+function reverseLookupRenamedModel(rawName, cfg) {
+  const trimmed = String(rawName || '').trim();
+  if (!trimmed) return '';
+  const renames = (cfg && cfg.modelRenames) || (window.__qusaLiveCfg && window.__qusaLiveCfg.modelRenames) || {};
+  const low = trimmed.toLowerCase();
+  const strippedLow = stripEffortFromModelName(trimmed).toLowerCase();
+  for (const [origKey, renVal] of Object.entries(renames)) {
+    if (!renVal) continue;
+    const rv = String(renVal).trim().toLowerCase();
+    if (!rv) continue;
+    if (rv === low || (strippedLow && rv === strippedLow)) {
+      return origKey.trim();
+    }
+  }
+  return '';
+}
+
+function resolveOriginalModelName(rawName, cfg) {
+  const trimmed = String(rawName || '').trim();
+  if (!trimmed) return '';
+  const rev = reverseLookupRenamedModel(trimmed, cfg);
+  return rev || trimmed;
+}
+
+function getModelFamily(origName, cfg) {
+  const resolved = resolveOriginalModelName(origName, cfg);
+  const low = String(resolved || '').toLowerCase();
   if (low.includes('orchestrator') || low.includes('оркестратор')) return 'other';
-  if (low.includes('gemini')) return 'gemini';
-  if (low.includes('claude')) return 'claude';
+  if (low.includes('gemini') || /\b(neon|argon|hydrogen|carbon|helium|lithium|boron|thorium|krypton|xenon|flash)\b|неон|аргон|водород|карбон/i.test(low)) return 'gemini';
+  if (low.includes('claude') || /\b(opus|sonnet|haiku)\b/i.test(low)) return 'claude';
   return 'other';
 }
 
@@ -20580,7 +22420,7 @@ function stripEffortFromModelName(name) {
 function getCustomModelIcon(origName, cfg) {
   if (!origName || !cfg || !cfg.modelIcons || typeof cfg.modelIcons !== 'object') return '';
   const trimmed = String(origName).trim();
-  if (cfg.modelIcons[trimmed]) return cfg.modelIcons[trimmed];
+  if (cfg.modelIcons[trimmed]) return resolveQusaThemeUrl(cfg.modelIcons[trimmed]);
 
   // Reverse-lookup if origName is actually a user-renamed label (e.g. "Alisa GPT" -> "Gemini 4 Neon")
   const trimmedLow = trimmed.toLowerCase();
@@ -20589,10 +22429,10 @@ function getCustomModelIcon(origName, cfg) {
   if (cfg.modelRenames && typeof cfg.modelRenames === 'object') {
     for (const [k, v] of Object.entries(cfg.modelRenames)) {
       if (v && (v.trim().toLowerCase() === trimmedLow || v.trim().toLowerCase() === strippedLow)) {
-        if (cfg.modelIcons[k]) return cfg.modelIcons[k];
+        if (cfg.modelIcons[k]) return resolveQusaThemeUrl(cfg.modelIcons[k]);
         const kStrippedLow = stripEffortFromModelName(k).toLowerCase();
         for (const [ik, iv] of Object.entries(cfg.modelIcons)) {
-          if (iv && stripEffortFromModelName(ik).toLowerCase() === kStrippedLow) return iv;
+          if (iv && stripEffortFromModelName(ik).toLowerCase() === kStrippedLow) return resolveQusaThemeUrl(iv);
         }
       }
     }
@@ -20602,13 +22442,13 @@ function getCustomModelIcon(origName, cfg) {
     if (!v) continue;
     const kl = k.trim().toLowerCase();
     const ksl = stripEffortFromModelName(k).toLowerCase();
-    if (kl === trimmedLow || kl === strippedLow || ksl === strippedLow) return v;
+    if (kl === trimmedLow || kl === strippedLow || ksl === strippedLow) return resolveQusaThemeUrl(v);
   }
   // Prefix fallback (e.g. "Gemini 4 Neon (High)" -> "Gemini 4 Neon")
   for (const [k, v] of Object.entries(cfg.modelIcons)) {
     if (!v) continue;
     const ksl = stripEffortFromModelName(k).toLowerCase();
-    if (ksl.length >= 6 && (strippedLow.startsWith(ksl) || ksl.startsWith(strippedLow))) return v;
+    if (ksl.length >= 6 && (strippedLow.startsWith(ksl) || ksl.startsWith(strippedLow))) return resolveQusaThemeUrl(v);
   }
   return '';
 }
@@ -21261,39 +23101,80 @@ function bindSidebarChatNavTracker() {
 }
 
 function hasActiveChatBreadcrumbInHeader() {
-  // Existing chat shows "workspace / Chat Title" in the top bar; a genuine empty new chat has NO "/" breadcrumb!
+  // Existing chat shows "workspace / Real Chat Title" in the top bar; a genuine empty new chat has NO real chat title!
+  const placeholderRe = /^(New Conversation|Новый диалог|New Chat|Новый чат|Untitled|Untitled Conversation|Без названия|Open IDE|Открыть IDE)$/i;
   const headerEls = document.querySelectorAll('header, [class*="topbar"], [class*="TopBar"], [class*="titlebar"], main > div:first-child');
   for (const h of headerEls) {
+    if (h.closest('[data-qusa-skip], #qusa-music-island')) continue;
     const r = h.getBoundingClientRect();
     if (r.top > 72 || r.height === 0 || r.height > 68) continue;
     const txt = (h.textContent || '').replace(/\s+/g, ' ').trim();
-    if (/\s\/\s/.test(txt) && !/Antigravity\s+Проекты/i.test(txt)) {
-      return true;
+    const slashMatch = txt.match(/\s\/\s(.+)$/);
+    if (slashMatch && !/Antigravity\s+Проекты/i.test(txt)) {
+      const rightSide = slashMatch[1].replace(/\s*(Open IDE|Открыть IDE|Overview|Обзор|Review|Проверка).*$/i, '').trim();
+      if (rightSide.length >= 2 && !placeholderRe.test(rightSide)) {
+        return true;
+      }
     }
   }
   const activeTopTitle = getActiveTopbarChatTitle();
-  return Boolean(activeTopTitle && activeTopTitle.length >= 2);
+  return Boolean(activeTopTitle && activeTopTitle.length >= 2 && !placeholderRe.test(activeTopTitle));
 }
 
 function syncNewChatActivityBoard(cfg) {
   bindSidebarChatNavTracker();
+  const existing = document.getElementById('qusa-newchat-board');
   const composerCard = findComposerCard();
   const hasVisibleComposer = Boolean(composerCard && composerCard.getBoundingClientRect().width > 180 && composerCard.getBoundingClientRect().height > 36);
-  const hasBlockingView = Boolean(document.querySelector('[role="dialog"], [data-qusa-settings-frame="1"], [data-qusa-err-fullscreen="1"], #qusa-music-fullscreen.open'));
-  const hasChatMessages = document.querySelectorAll('.prose, [data-qusa-msg="1"], [data-testid*="user-message"]').length > 0;
-  const hasLoadingSpinner = Boolean(document.querySelector('main [class*="animate-spin"], main [class*="spinner"], main [role="progressbar"]'));
-  const hasBreadcrumb = hasActiveChatBreadcrumbInHeader();
-  const recentlyClickedExistingChat = (Date.now() - (window.__qusaSidebarChatClickAt || 0)) < 3500;
+  const hasBlockingView = Boolean(document.querySelector('[role="dialog"], [data-qusa-settings-frame="1"], [data-qusa-err-fullscreen="1"], #qusa-music-fullscreen.open, #qusa-music-app.open'));
+  const hasChatMessages = document.querySelectorAll('.prose, [data-qusa-msg="1"], [data-testid*="user-message"], [data-testid*="assistant-message"], [data-testid*="turn"], [class*="UserMessage"], [class*="user-message"]').length > 0;
+  // Detect ANY loading indicator (spinners, pulse skeletons, busy containers) so greeting NEVER pops up while a chat is loading!
+  const hasLoadingSpinner = Boolean(document.querySelector(
+    'main [class*="animate-spin"], main [class*="animate-pulse"], main [class*="spinner"], main [class*="skeleton"], main [class*="Skeleton"], main [role="progressbar"], main [aria-busy="true"], [data-testid*="loading"], [class*="loading"] [class*="animate-"]'
+  ));
 
+  // Detect native Antigravity empty-chat greeting hero ("Welcome back, John. Where should we pick up?" / "С возвращением...")
+  const greetingRe = /^(Доброе утро|Добрый день|Добрый вечер|Рад тебя видеть|С возвращением|Привет|Что создадим|Что будем делать|Чем помочь|С чего начн|Какую задачу|Good morning|Good afternoon|Good evening|Welcome back|Where should we pick up|What's up|What should we|What can I help|How can I help)/i;
+  const nativeGreetingEls = [];
+  if (!hasChatMessages) {
+    document.querySelectorAll('h1, h2, h3, p, div, [data-qusa-greeting-orig], [data-qusa-nc-orig-hero="1"]').forEach((el) => {
+      if (el.closest('#qusa-newchat-board, aside, nav, header, [data-qusa-sidebar="1"], [data-qusa-composer-box="1"], [role="dialog"], #qusa-music-island, #qusa-music-mini, #qusa-music-app')) return;
+      if (el.children.length > 2) return;
+      const txt = (el.textContent || '').trim();
+      if (el.getAttribute('data-qusa-greeting-orig') || el.getAttribute('data-qusa-nc-orig-hero') === '1' || (txt.length >= 5 && txt.length <= 120 && greetingRe.test(txt))) {
+        nativeGreetingEls.push(el);
+      }
+    });
+  }
+  const hasNativeGreetingHero = nativeGreetingEls.length > 0;
+  // Check if an existing chat is actively selected in the sidebar (even when narrow/loading/header truncated!)
+  let hasActiveSidebarChat = false;
+  const sideRoot = document.querySelector('[data-qusa-sidebar="1"], aside, nav');
+  if (sideRoot) {
+    const activeItems = sideRoot.querySelectorAll('[aria-current="page"], [data-active="true"], [data-selected="true"], [aria-selected="true"]');
+    for (const it of activeItems) {
+      const t = (it.textContent || '').trim();
+      if (t && !/^(New Conversation|Новый чат|Новый диалог|Automations|Автоматизации|Plugins|Плагины|Settings|Настройки)$/i.test(t)) {
+        hasActiveSidebarChat = true;
+        break;
+      }
+    }
+  }
+  const hasBreadcrumb = hasActiveChatBreadcrumbInHeader();
+  const recentlyClickedExistingChat = (Date.now() - (window.__qusaSidebarChatClickAt || 0)) < 5000;
+
+  // CRITICAL: REQUIRE native Antigravity empty-chat greeting hero! On an existing/loading/resized chat,
+  // Google NEVER mounts its empty-chat greeting hero — so requiring hasNativeGreetingHero prevents
+  // the greeting dashboard from EVER popping up on window resize or while chats are loading!
   const shouldShow = hasVisibleComposer
+    && hasNativeGreetingHero
     && !hasBlockingView
     && !hasChatMessages
     && !hasLoadingSpinner
     && !hasBreadcrumb
+    && !hasActiveSidebarChat
     && !recentlyClickedExistingChat
     && isNewEmptyChat();
-
-  const existing = document.getElementById('qusa-newchat-board');
   if (!shouldShow) {
     if (existing) existing.remove();
     document.querySelectorAll('[data-qusa-nc-orig-hero="1"]').forEach((el) => {
@@ -21312,16 +23193,11 @@ function syncNewChatActivityBoard(cfg) {
     return;
   }
 
-  // Hide native centered empty-chat greeting hero so our top-left board takes over cleanly
-  const greetingRe = /^(Доброе утро|Добрый день|Добрый вечер|Рад тебя видеть|С возвращением|Привет|Что создадим|Что будем делать|Чем помочь|С чего начн|Какую задачу|Good morning|Good afternoon|Good evening|Welcome back|What's up|What should we|What can I help|How can I help)/i;
-  document.querySelectorAll('h1, h2, h3, [data-qusa-greeting-orig]').forEach((el) => {
-    if (el.closest('#qusa-newchat-board, aside, nav, header, [data-qusa-sidebar="1"], [data-qusa-composer-box="1"], [role="dialog"]')) return;
-    const txt = (el.textContent || '').trim();
-    if (el.getAttribute('data-qusa-greeting-orig') || (txt.length >= 5 && txt.length <= 90 && greetingRe.test(txt))) {
-      el.setAttribute('data-qusa-nc-orig-hero', '1');
-      el.style.setProperty('display', 'none', 'important');
-    }
-  });
+  // Hide native centered empty-chat greeting hero & watermark logo so our top-left board takes over cleanly
+  for (const el of nativeGreetingEls) {
+    el.setAttribute('data-qusa-nc-orig-hero', '1');
+    el.style.setProperty('display', 'none', 'important');
+  }
 
   // Find the full-height main empty-chat wrapper above composerCard (avoid picking a short inner box that clips the board!)
   let host = composerCard.parentElement;
@@ -21387,7 +23263,7 @@ function syncNewChatActivityBoard(cfg) {
 
 // --- Claude-Style Reasoning Bar + Native Effort Submenu Suppression ---
 function syncNativeEffortSubmenuSuppression(cfg) {
-  const suppress = Boolean(cfg && cfg.claudeEffortBar) && !isSelectingCustomBase;
+  const suppress = Boolean(cfg && cfg.claudeEffortBar) && !isSelectingCustomBase && !window.__qusaProbingEffort;
   const flyouts = suppress ? findNativeEffortFlyoutCards() : [];
   const nextTargets = new Set();
   for (const card of flyouts) {
@@ -21459,7 +23335,12 @@ function activateRowSilentlyWithoutFlash(row, menu, effortEn, keepMenuOpen, onDo
     row.style.cssText = 'position:absolute !important;left:0 !important;top:0 !important;width:220px !important;height:30px !important;opacity:0 !important;pointer-events:auto !important;z-index:-1 !important;';
   }
   isSelectingCustomBase = true;
-  activateRealModelRow(row, menu, effortEn, (ok) => {
+  let completed = false;
+  let safetyTimer = null;
+  const finishSilent = (ok) => {
+    if (completed) return;
+    completed = true;
+    if (safetyTimer) { clearTimeout(safetyTimer); safetyTimer = null; }
     if (wasSplitHidden && row) {
       if (prevCss === null) row.removeAttribute('style');
       else row.setAttribute('style', prevCss);
@@ -21472,18 +23353,20 @@ function activateRowSilentlyWithoutFlash(row, menu, effortEn, keepMenuOpen, onDo
     setTimeout(() => {
       try { hideSubSt.remove(); } catch {}
       if (!keepSelectingFlag) syncNativeEffortSubmenuSuppression(loadConfig());
-    }, 120);
+    }, 30);
     if (keepMenuOpen && findModelMenuContainers().length === 0) {
-      setTimeout(() => {
+      requestAnimationFrame(() => {
         const comp = findComposerCard();
         const trig = findModelTriggerButton(comp);
         if (trig && findModelMenuContainers().length === 0) {
           dispatchRealClick(trig);
         }
-      }, 45);
+      });
     }
     if (onDone) onDone(ok);
-  });
+  };
+  safetyTimer = setTimeout(() => finishSilent(false), 1500);
+  activateRealModelRow(row, menu, effortEn, finishSilent);
 }
 
 function normalizeEffortEntry(rawText) {
@@ -21543,7 +23426,7 @@ function probeModelEffortLevelsOnce(activeRow, origName, menu, cfg) {
   const cache = getCachedModelLevelsMap();
   if (Array.isArray(cache[key]) && cache[key].length >= 2) return;
   if (!window.__qusaModelLevelsProbed) window.__qusaModelLevelsProbed = new Set();
-  if (window.__qusaModelLevelsProbed.has(key) || isSelectingCustomBase) return;
+  if (window.__qusaModelLevelsProbed.has(key) || isSelectingCustomBase || window.__qusaProbingEffort) return;
   window.__qusaModelLevelsProbed.add(key);
 
   let hideSubSt = document.getElementById('qusa-probe-silent-st');
@@ -21561,7 +23444,54 @@ function probeModelEffortLevelsOnce(activeRow, origName, menu, cfg) {
   }
   if (document.body) document.body.setAttribute('data-qusa-silent-selecting', '1');
   document.querySelectorAll('[data-qusa-native-effort-sub="1"]').forEach((el) => el.removeAttribute('data-qusa-native-effort-sub'));
-  isSelectingCustomBase = true;
+  window.__qusaProbingEffort = true;
+
+  let probeDone = false;
+  let probeTimer = null;
+  let cleanupTimer = null;
+  const finishProbe = (cancelled) => {
+    if (probeDone) return;
+    probeDone = true;
+    if (probeTimer) { clearTimeout(probeTimer); probeTimer = null; }
+    if (cleanupTimer) { clearTimeout(cleanupTimer); cleanupTimer = null; }
+    window.__qusaCancelEffortProbe = null;
+    try {
+      if (!cancelled) {
+        const items = findNativeEffortOptionElements(null);
+        const parsed = [];
+        for (const it of items) {
+          const entry = normalizeEffortEntry(it.textContent || it.innerText || '');
+          if (entry && !parsed.some((p) => p.key === entry.key)) parsed.push(entry);
+        }
+        if (parsed.length >= 2) {
+          cache[key] = parsed;
+          try { window.localStorage.setItem('qusa_model_levels_v2', JSON.stringify(cache)); } catch {}
+        }
+      }
+      activeRow.dispatchEvent(new PointerEvent('pointerleave', { bubbles: true, pointerId: 1, pointerType: 'mouse' }));
+      activeRow.dispatchEvent(new MouseEvent('mouseleave', { bubbles: true }));
+      activeRow.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowLeft', code: 'ArrowLeft', bubbles: true, cancelable: true }));
+    } catch {}
+    if (wasSplitHidden) {
+      if (prevCss === null) activeRow.removeAttribute('style');
+      else activeRow.setAttribute('style', prevCss);
+      activeRow.setAttribute('data-qusa-split-hidden', '1');
+    }
+    window.__qusaProbingEffort = false;
+    if (!isSelectingCustomBase && document.body) document.body.removeAttribute('data-qusa-silent-selecting');
+    cleanupTimer = setTimeout(() => {
+      try { hideSubSt.remove(); } catch {}
+      if (!cancelled && !isSelectingCustomBase) {
+        const menusNow = findModelMenuContainers();
+        if (menusNow.length > 0) {
+          syncNativeEffortSubmenuSuppression(cfg);
+          syncClaudeEffortBar(menusNow[0], findRealModelRows(menusNow[0]), cfg);
+        }
+      }
+    }, cancelled ? 0 : 16);
+  };
+  window.__qusaCancelEffortProbe = () => finishProbe(true);
+
   try {
     const r = activeRow.getBoundingClientRect();
     const opts = { bubbles: true, cancelable: true, view: window, clientX: r.left + 20, clientY: r.top + 10 };
@@ -21572,39 +23502,7 @@ function probeModelEffortLevelsOnce(activeRow, origName, menu, cfg) {
     activeRow.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowRight', code: 'ArrowRight', bubbles: true, cancelable: true }));
   } catch {}
 
-  setTimeout(() => {
-    try {
-      const items = findNativeEffortOptionElements(null);
-      const parsed = [];
-      for (const it of items) {
-        const entry = normalizeEffortEntry(it.innerText || it.textContent || '');
-        if (entry && !parsed.some((p) => p.key === entry.key)) parsed.push(entry);
-      }
-      if (parsed.length >= 2) {
-        cache[key] = parsed;
-        try { window.localStorage.setItem('qusa_model_levels_v2', JSON.stringify(cache)); } catch {}
-      }
-      // Close secondary flyout cleanly by hovering out
-      activeRow.dispatchEvent(new PointerEvent('pointerleave', { bubbles: true, pointerId: 1, pointerType: 'mouse' }));
-      activeRow.dispatchEvent(new MouseEvent('mouseleave', { bubbles: true }));
-      activeRow.dispatchEvent(new KeyboardEvent('keydown', { key: 'ArrowLeft', code: 'ArrowLeft', bubbles: true, cancelable: true }));
-    } catch {}
-    if (wasSplitHidden) {
-      if (prevCss === null) activeRow.removeAttribute('style');
-      else activeRow.setAttribute('style', prevCss);
-      activeRow.setAttribute('data-qusa-split-hidden', '1');
-    }
-    isSelectingCustomBase = false;
-    if (document.body) document.body.removeAttribute('data-qusa-silent-selecting');
-    setTimeout(() => {
-      try { hideSubSt.remove(); } catch {}
-      const menusNow = findModelMenuContainers();
-      if (menusNow.length > 0) {
-        syncNativeEffortSubmenuSuppression(cfg);
-        syncClaudeEffortBar(menusNow[0], findRealModelRows(menusNow[0]), cfg);
-      }
-    }, 45);
-  }, 95);
+  probeTimer = setTimeout(() => finishProbe(false), 55);
 }
 
 function syncClaudeEffortBar(menu, realRows, cfg) {
@@ -21653,12 +23551,18 @@ function syncClaudeEffortBar(menu, realRows, cfg) {
   let detectedIdx = detEntry ? LEVELS.findIndex((l) => l.key === detEntry.key) : -1;
   if (detectedIdx < 0) detectedIdx = Math.min(maxIdx, Math.max(0, Math.floor(LEVELS.length / 2)));
 
-  const hasPending = window.__qusaPendingEffortCommit && typeof window.__qusaPendingEffortCommit.idx === 'number';
+  const activeOrigLow = (activeOrig || (activeRowObj && activeRowObj.orig) || '').trim().toLowerCase();
+  const hasPending = window.__qusaPendingEffortCommit
+    && typeof window.__qusaPendingEffortCommit.idx === 'number'
+    && (!window.__qusaPendingEffortCommit.orig || window.__qusaPendingEffortCommit.orig.trim().toLowerCase() === activeOrigLow);
+  const forcedValid = typeof window.__qusaForcedEffortIdx === 'number'
+    && Date.now() - (window.__qusaForcedEffortAt || 0) < 4000
+    && (!window.__qusaForcedEffortModel || window.__qusaForcedEffortModel === activeOrigLow);
   const curIdx = window.__qusaDraggingEffortBar && typeof window.__qusaDragEffortIdx === 'number'
     ? Math.min(maxIdx, Math.max(0, window.__qusaDragEffortIdx))
     : (hasPending
       ? Math.min(maxIdx, Math.max(0, window.__qusaPendingEffortCommit.idx))
-      : ((typeof window.__qusaForcedEffortIdx === 'number' && Date.now() - (window.__qusaForcedEffortAt || 0) < 12000)
+      : (forcedValid
         ? Math.min(maxIdx, Math.max(0, window.__qusaForcedEffortIdx))
         : detectedIdx));
   const barTitle = 'Уровень рассуждения';
@@ -21717,9 +23621,6 @@ function syncClaudeEffortBar(menu, realRows, cfg) {
     const applyIdx = (nextIdx) => {
       const clamped = Math.max(0, Math.min(maxIdx, nextIdx));
       const lvl = LEVELS[clamped];
-      window.__qusaForcedEffortIdx = clamped;
-      window.__qusaForcedEffortAt = Date.now();
-      updateBarVisuals(bar, barTitle, clamped);
 
       const liveMenu = bar.closest('[role="menu"], [role="listbox"], [data-radix-menu-content]') || menu;
       const liveRows = findRealModelRows(liveMenu).filter((r) => r.row.getAttribute('data-qusa-orchestrator') !== '1');
@@ -21727,35 +23628,21 @@ function syncClaudeEffortBar(menu, realRows, cfg) {
       const targetRow = liveRows.find((r) => r.orig.toLowerCase() === (liveInfo.activeOrig || '').toLowerCase())
         || liveRows.find((r) => r.row.querySelector('[data-qusa-native-check="1"]'))
         || liveRows[0];
+      const targetOrigName = (targetRow && targetRow.orig) || liveInfo.activeOrig || '';
 
-      // Update visible effort label on composer trigger button (preserving clean space!) — keep menu 100% OPEN!
-      const compEl = findComposerCard();
-      const trigEl = findModelTriggerButton(compEl);
-      if (trigEl) {
-        const effEl = trigEl.querySelector('[data-qusa-effort-node="1"]');
-        if (effEl) {
-          effEl.textContent = lvl.label;
-        } else {
-          const tw = document.createTreeWalker(trigEl, NodeFilter.SHOW_TEXT);
-          let tn = tw.nextNode();
-          while (tn) {
-            const v = (tn.nodeValue || '').trim();
-            if (/^(Minimal|Low|Medium|High|XHigh|Extra(?:\s*High)?|Max|Минимальный|Низкий|Средний|Высокий|Экстра|Макс\.?)$/i.test(v)) {
-              tn.nodeValue = (tn.nodeValue || '').replace(v, lvl.label);
-              break;
-            }
-            tn = tw.nextNode();
-          }
-        }
-        syncActiveCustomLabel(cfg);
-      }
-
+      window.__qusaForcedEffortIdx = clamped;
+      window.__qusaForcedEffortAt = Date.now();
+      window.__qusaForcedEffortModel = targetOrigName.trim().toLowerCase();
+      // Set pending commit BEFORE syncActiveCustomLabel so composer trigger pill updates synchronously at 0ms!
       window.__qusaPendingEffortCommit = {
-        orig: (targetRow && targetRow.orig) || liveInfo.activeOrig || '',
+        orig: targetOrigName,
         effortEn: lvl.en,
         effortRu: lvl.label,
         idx: clamped,
       };
+      updateBarVisuals(bar, barTitle, clamped);
+      applyOptimisticModelTrigger(targetOrigName, lvl.label, loadConfig());
+      syncActiveCustomLabel(loadConfig());
     };
 
     const trackWrap = bar.querySelector('.qusa-ceb-track-wrap');
@@ -21799,18 +23686,16 @@ function syncClaudeEffortBar(menu, realRows, cfg) {
         window.removeEventListener('pointermove', onMove, true);
         window.removeEventListener('pointerup', onUp, true);
         window.removeEventListener('pointercancel', onUp, true);
-        // Swallow any stray click/mouseup generated when pointer was released outside the menu (e.g. over "+ Новый чат"!)
+        // Swallow ONLY the single synthetic click fired synchronously by this drag release (never eat the user's next click on a model!)
         const swallowClick = (ce) => {
           ce.preventDefault();
           ce.stopPropagation();
           ce.stopImmediatePropagation();
         };
-        window.addEventListener('click', swallowClick, true);
-        window.addEventListener('mouseup', swallowClick, true);
+        window.addEventListener('click', swallowClick, { capture: true, once: true });
         setTimeout(() => {
           window.removeEventListener('click', swallowClick, true);
-          window.removeEventListener('mouseup', swallowClick, true);
-        }, 260);
+        }, 32);
         applyIdx(window.__qusaDragEffortIdx);
       };
       window.addEventListener('pointermove', onMove, true);
@@ -21873,7 +23758,7 @@ function syncSplitModelsMenu(menu, realRows, cfg) {
   const geminiRows = [];
   const claudeRows = [];
   for (const r of realRows) {
-    const fam = getModelFamily(r.orig);
+    const fam = getModelFamily(r.orig, cfg);
     if (fam === 'gemini') geminiRows.push(r);
     else if (fam === 'claude') claudeRows.push(r);
     // 'other' (Orchestrator, etc.) stays 100% untouched!
@@ -21992,6 +23877,9 @@ function syncSplitModelsMenu(menu, realRows, cfg) {
       `;
 
       const commitModel = (effortName) => {
+        if (window.__qusaProbingEffort && typeof window.__qusaCancelEffortProbe === 'function') {
+          window.__qusaCancelEffortProbe();
+        }
         window.__qusaPendingEffortCommit = null;
         subEl.style.display = 'none';
         const es = document.getElementById('qusa-split-effort-sub');
@@ -22002,10 +23890,27 @@ function syncSplitModelsMenu(menu, realRows, cfg) {
           saveConfig(cfg);
         }
         const targetLevels = getEffortLevelsForModel(itemObj.orig, itemObj.row);
-        const forcedEn = (typeof window.__qusaForcedEffortIdx === 'number' && Date.now() - (window.__qusaForcedEffortAt || 0) < 12000 && targetLevels.length > 0)
-          ? (targetLevels[Math.min(targetLevels.length - 1, Math.max(0, window.__qusaForcedEffortIdx))] || {}).en
-          : '';
-        const chosenEff = effortName || forcedEn || fallbackEffEn || 'High';
+        const barLvlEl = document.querySelector('#qusa-claude-effort-bar .qusa-ceb-level');
+        const barEntry = barLvlEl ? normalizeEffortEntry(barLvlEl.textContent || '') : null;
+        let chosenEntry = null;
+        if (effortName) {
+          const wantKey = getEffortCanonicalKey(effortName);
+          chosenEntry = targetLevels.find((l) => l.key === wantKey) || { en: effortName, label: effortName };
+        } else if (barEntry && targetLevels.length > 0) {
+          chosenEntry = targetLevels.find((l) => l.key === barEntry.key) || targetLevels[targetLevels.length - 1];
+        } else if (typeof window.__qusaForcedEffortIdx === 'number' && Date.now() - (window.__qusaForcedEffortAt || 0) < 4000 && targetLevels.length > 0) {
+          chosenEntry = targetLevels[Math.min(targetLevels.length - 1, Math.max(0, window.__qusaForcedEffortIdx))] || targetLevels[0];
+        } else if (targetLevels.length > 0) {
+          const wantKey = getEffortCanonicalKey(fallbackEffEn);
+          chosenEntry = targetLevels.find((l) => l.key === wantKey) || targetLevels[targetLevels.length - 1];
+        }
+        const chosenEff = (chosenEntry && chosenEntry.en) || fallbackEffEn || 'High';
+        const chosenEffLabel = (chosenEntry && chosenEntry.label) || '';
+
+        window.__qusaForcedEffortAt = 0;
+        window.__qusaForcedEffortModel = '';
+        // Instant 0ms optimistic update of composer trigger button before Radix finishes!
+        applyOptimisticModelTrigger(itemObj.orig, chosenEffLabel, cfg);
 
         const finishUiUpdate = (ok) => {
           if (ok) {
@@ -22691,12 +24596,38 @@ function installGlassContextMenu() {
 
 function initQusaCustomUI() {
   const cfg = loadConfig();
+  window.__qusaLiveCfg = cfg;
+
+  // Inject CSS and custom font at document_start (0ms, before DOMContentLoaded / first paint!)
+  try {
+    if (document.head || document.documentElement) {
+      injectStyles(cfg);
+      applyCustomFont(cfg);
+    }
+  } catch {}
+
+  const MENU_POPOVER_SEL = '[role="menu"], [role="listbox"], [data-radix-popper-content-wrapper], [data-radix-menu-content], [role="dialog"], [class*="popover"], [class*="Popover"], [class*="dropdown"], [class*="Dropdown"]';
+
+  const nodeHasMenuOrPopover = (n) => {
+    if (!n || n.nodeType !== Node.ELEMENT_NODE) return false;
+    if (n.getAttribute && n.getAttribute('data-qusa-skip') === '1') return false;
+    if (n.id && n.id.startsWith('qusa-')) return false;
+    try {
+      return (n.matches && n.matches(MENU_POPOVER_SEL)) || Boolean(n.querySelector && n.querySelector(MENU_POPOVER_SEL));
+    } catch {
+      return false;
+    }
+  };
+
+  let booted = false;
   const boot = () => {
-    if (!document.head || !document.body) return;
+    if (booted || !document.body) return;
+    booted = true;
     injectStyles(cfg);
     applyCustomFont(cfg);
     updateBackgroundLayer(cfg);
     mountTransparentWindowControls();
+    mountStyleButtonNextToSettings(cfg);
     installGlassContextMenu();
     installComposerCursorFx();
     installUserPromptTracker();
@@ -22706,28 +24637,8 @@ function initQusaCustomUI() {
     installQuotaFetchInterceptor(cfg);
     installCustomPromptInterceptor(cfg);
     installTelemetryBar(cfg);
-    makeLayoutTranslucent();
+    makeLayoutTranslucent(true);
     hideCustomPromptsInChat();
-
-    setTimeout(() => {
-      mountTransparentWindowControls();
-      mountStyleButtonNextToSettings(cfg);
-      makeLayoutTranslucent();
-      if (cfg.ruEnabled) translateTree(document.body, cfg);
-      applyModelVisuals(cfg);
-      updateComposerWidgets(cfg);
-      hideCustomPromptsInChat();
-    }, 600);
-    setTimeout(() => {
-      mountTransparentWindowControls();
-      mountStyleButtonNextToSettings(cfg);
-      makeLayoutTranslucent();
-      if (cfg.ruEnabled) translateTree(document.body, cfg);
-      applyModelVisuals(cfg);
-      updateComposerWidgets(cfg);
-      hideCustomPromptsInChat();
-      maybeShowRelaunchErrorRetryToast(cfg);
-    }, 1800);
 
     if (cfg.ruEnabled) {
       translateTree(document.body, cfg);
@@ -22735,114 +24646,241 @@ function initQusaCustomUI() {
     applyModelVisuals(cfg);
     updateComposerWidgets(cfg);
 
+    // Lightweight safety passes for late-hydrating React roots (main sync now happens synchronously at 0ms in MutationObserver)
+    const runBootSync = () => {
+      const liveCfg = loadConfig();
+      mountTransparentWindowControls();
+      mountStyleButtonNextToSettings(liveCfg);
+      makeLayoutTranslucent(true);
+      if (liveCfg.ruEnabled) translateTree(document.body, liveCfg);
+      applyModelVisuals(liveCfg);
+      updateComposerWidgets(liveCfg);
+      hideCustomPromptsInChat();
+    };
+    requestAnimationFrame(runBootSync);
+    setTimeout(runBootSync, 180);
+    setTimeout(() => {
+      runBootSync();
+      maybeShowRelaunchErrorRetryToast(loadConfig());
+    }, 650);
+
     let layoutTimer = null;
-    let menuTimer = null;
+    let uiRafId = null;
+    let uiRetryTimer = null;
+    let menuRafId = null;
+    let isSyncing = false;
+    let lastHeavyUiScanAt = 0;
+
+    const runInstantMenuSync = () => {
+      const liveCfg = loadConfig();
+      const hasMenu = Boolean(document.querySelector(MENU_POPOVER_SEL));
+      if (hasMenu) {
+        syncModelDropdowns(liveCfg);
+        syncSettingsFontPicker(liveCfg);
+        syncSubmenuGlassPortals();
+        scrapeVisibleUsageMenuQuota();
+        if (liveCfg.autoModelEnabled || liveCfg.activeCustomModelId || Object.keys(liveCfg.modelRenames || {}).length > 0) {
+          syncActiveCustomLabel(liveCfg);
+        }
+        tagActivePopoversAndDialogs();
+      } else {
+        document.querySelectorAll('.qusa-submenu-glass-portal').forEach((p) => p.remove());
+        const csub = document.getElementById('qusa-carbon-sub');
+        if (csub) csub.style.display = 'none';
+        syncModelDropdowns(liveCfg);
+      }
+    };
+
+    const runUiFrameSync = () => {
+      uiRafId = null;
+      if (isSyncing) return;
+      isSyncing = true;
+      try {
+        const liveCfg = loadConfig();
+        const nowMs = Date.now();
+        const typingAgo = nowMs - (window.__qusaLastKeystrokeAt || 0);
+        // Ultra-fast chrome/label sync ALWAYS runs immediately on the next frame (never dropped by typing!)
+        if (!document.getElementById('qusa-win-controls')) mountTransparentWindowControls();
+        if (!document.getElementById('qusa-sidebar-style-btn') || !document.getElementById('qusa-sidebar-pets-btn') || !document.getElementById('qusa-sidebar-accounts-btn')) {
+          mountStyleButtonNextToSettings(liveCfg);
+        } else {
+          syncLoginScreenAccountsPill();
+        }
+        if (liveCfg.autoModelEnabled || liveCfg.activeCustomModelId || Object.keys(liveCfg.modelRenames || {}).length > 0) {
+          syncActiveCustomLabel(liveCfg);
+        }
+        if (document.querySelector(MENU_POPOVER_SEL)) {
+          runInstantMenuSync();
+        }
+        // Heavier composer/error scans are throttled to <= 3 Hz and pause briefly during active keystrokes!
+        if (typingAgo >= 350 && nowMs - lastHeavyUiScanAt >= 350) {
+          lastHeavyUiScanAt = nowMs;
+          scanErrorBannersForQuotaExhaustion(liveCfg);
+          updateComposerWidgets(liveCfg);
+          if ((liveCfg.customModels && liveCfg.customModels.length > 0) || liveCfg.workspaceMode === 'work' || (liveCfg.workChats && liveCfg.workChats.length > 0)) {
+            hideCustomPromptsInChat();
+          }
+        } else if (!uiRetryTimer) {
+          const waitForTyping = typingAgo < 350 ? (380 - typingAgo) : 0;
+          const waitForThrottle = Math.max(0, 360 - (nowMs - lastHeavyUiScanAt));
+          uiRetryTimer = setTimeout(() => {
+            uiRetryTimer = null;
+            if (!uiRafId) uiRafId = requestAnimationFrame(runUiFrameSync);
+          }, Math.max(60, waitForTyping, waitForThrottle));
+        }
+      } finally {
+        isSyncing = false;
+      }
+    };
+
+    const scheduleLayoutSync = (delayMs) => {
+      if (layoutTimer) return;
+      layoutTimer = setTimeout(() => {
+        layoutTimer = null;
+        const typingAgo = Date.now() - (window.__qusaLastKeystrokeAt || 0);
+        if (typingAgo < 450) {
+          scheduleLayoutSync(450 - typingAgo + 30);
+          return;
+        }
+        if (isSyncing) return;
+        isSyncing = true;
+        try {
+          const liveCfg = loadConfig();
+          makeLayoutTranslucent(false);
+          if (document.querySelector('[role="menu"], [role="listbox"]')) {
+            applyModelVisuals(liveCfg);
+          }
+        } finally {
+          isSyncing = false;
+        }
+      }, delayMs);
+    };
+
     const observer = new MutationObserver((mutations) => {
-      // Fast-path: ignore mutations inside our own [data-qusa-skip="1"] overlays AND inside active typing editors (prevents growing typing lag!)
+      if (isSyncing) return;
+      // Fast-path: ignore mutations inside our own [data-qusa-skip="1"] overlays AND inside active typing editors (prevents typing lag!)
       let hasAppMutation = false;
+      let hasMenuAdded = false;
+      let hasMenuRemoved = false;
+      let hasNonProseMutation = false;
+      const addedAppNodes = [];
+
       for (const m of mutations) {
         const tgt = m.target;
         const elTgt = tgt && tgt.nodeType === Node.ELEMENT_NODE ? tgt : (tgt ? tgt.parentElement : null);
         if (elTgt && elTgt.closest && elTgt.closest('[data-qusa-skip="1"], [data-lexical-editor="true"], [contenteditable="true"], textarea, input')) continue;
         if (m.type === 'characterData') {
-          if (Date.now() - (window.__qusaLastKeystrokeAt || 0) < 900) continue;
+          if (Date.now() - (window.__qusaLastKeystrokeAt || 0) < 600) continue;
         }
+        const insideProse = Boolean(elTgt && elTgt.closest && elTgt.closest('.prose'));
         if (m.type === 'childList') {
           let onlyQusa = true;
           for (const n of m.addedNodes) {
             if (!(n.nodeType === Node.ELEMENT_NODE && (n.getAttribute('data-qusa-skip') === '1' || (n.id && n.id.startsWith('qusa-'))))) {
-              onlyQusa = false; break;
+              onlyQusa = false;
+              addedAppNodes.push(n);
+              if (!insideProse && !hasMenuAdded && nodeHasMenuOrPopover(n)) hasMenuAdded = true;
             }
           }
-          if (onlyQusa) {
-            for (const n of m.removedNodes) {
-              if (!(n.nodeType === Node.ELEMENT_NODE && (n.getAttribute('data-qusa-skip') === '1' || (n.id && n.id.startsWith('qusa-'))))) {
-                onlyQusa = false; break;
-              }
+          for (const n of m.removedNodes) {
+            if (!(n.nodeType === Node.ELEMENT_NODE && (n.getAttribute('data-qusa-skip') === '1' || (n.id && n.id.startsWith('qusa-'))))) {
+              onlyQusa = false;
+              if (!insideProse && !hasMenuRemoved && nodeHasMenuOrPopover(n)) hasMenuRemoved = true;
             }
           }
           if (onlyQusa) continue;
         }
         hasAppMutation = true;
-        break;
+        if (!insideProse) hasNonProseMutation = true;
+        else window.__qusaLastProseMutationAt = Date.now();
       }
       if (!hasAppMutation) return;
 
-      if (!menuTimer) {
-        menuTimer = setTimeout(() => {
-          menuTimer = null;
-          if (Date.now() - (window.__qusaLastKeystrokeAt || 0) < 550) return;
-          if (!document.getElementById('qusa-win-controls')) mountTransparentWindowControls();
-          if (!document.getElementById('qusa-sidebar-style-btn') || !document.getElementById('qusa-sidebar-pets-btn') || !document.getElementById('qusa-sidebar-accounts-btn')) {
-            mountStyleButtonNextToSettings(cfg);
-          } else {
-            syncLoginScreenAccountsPill();
+      const liveCfg = loadConfig();
+
+      // 0ms SYNCHRONOUS patch BEFORE browser paints: menus, custom models, Carbon unlock, Split Models, Claude Effort bar, popovers, dark gradients & model renames!
+      if (hasMenuAdded || hasMenuRemoved) {
+        isSyncing = true;
+        try {
+          runInstantMenuSync();
+          for (const added of addedAppNodes) {
+            applyModelVisualsInRoot(added, liveCfg);
+            scrubDarkGradientsInRoot(added);
           }
-          if (document.querySelector('[role="menu"], [role="listbox"], [data-radix-popper-content-wrapper], [class*="popover"], [class*="Popover"], [class*="dropdown"], [class*="Dropdown"]')) {
-            syncModelDropdowns(cfg);
-            syncSettingsFontPicker(cfg);
-            syncSubmenuGlassPortals();
-            scrapeVisibleUsageMenuQuota();
-          } else {
-            document.querySelectorAll('.qusa-submenu-glass-portal').forEach((p) => p.remove());
-            const csub = document.getElementById('qusa-carbon-sub');
-            if (csub) csub.style.display = 'none';
+        } finally {
+          isSyncing = false;
+        }
+        // One rAF follow-up in case Radix/Floating-UI finishes positioning geometry on the next frame
+        if (hasMenuAdded && !menuRafId) {
+          menuRafId = requestAnimationFrame(() => {
+            menuRafId = null;
+            if (isSyncing) return;
+            isSyncing = true;
+            try {
+              runInstantMenuSync();
+            } finally {
+              isSyncing = false;
+            }
+          });
+        }
+      } else if (addedAppNodes.length > 0) {
+        // 0ms SYNCHRONOUS scoped model rename + dark gradient scrub on every newly mounted non-prose node!
+        isSyncing = true;
+        try {
+          for (const added of addedAppNodes) {
+            applyModelVisualsInRoot(added, liveCfg);
+            if (hasNonProseMutation) scrubDarkGradientsInRoot(added);
           }
-          scanErrorBannersForQuotaExhaustion(cfg);
-          if (cfg.autoModelEnabled || cfg.activeCustomModelId || Object.keys(cfg.modelRenames || {}).length > 0) {
-            syncActiveCustomLabel(cfg);
-          }
-          updateComposerWidgets(cfg);
-          if ((cfg.customModels && cfg.customModels.length > 0) || cfg.workspaceMode === 'work' || (cfg.workChats && cfg.workChats.length > 0)) {
-            hideCustomPromptsInChat();
-          }
-        }, 120);
+        } finally {
+          isSyncing = false;
+        }
       }
 
-      if (!layoutTimer) {
-        layoutTimer = setTimeout(() => {
-          layoutTimer = null;
-          if (Date.now() - (window.__qusaLastKeystrokeAt || 0) < 900) return;
-          makeLayoutTranslucent();
-          if (document.querySelector('[role="menu"], [role="listbox"]')) {
-            applyModelVisuals(cfg);
-          }
-        }, 1800);
+      // If mutations are strictly inside .prose (AI response streaming!), avoid full layout & chrome sync on every token chunk!
+      if (hasNonProseMutation) {
+        if (!uiRafId) {
+          uiRafId = requestAnimationFrame(runUiFrameSync);
+        }
+        scheduleLayoutSync(280);
+      } else {
+        scheduleLayoutSync(700);
       }
 
-      // Smooth stream reveal for newly appended AI text blocks in chat when Animated Typing is enabled
-      if (cfg.animatedTypingEnabled !== false && Date.now() - (window.__qusaBootedAt || 0) > 2800) {
-        for (const m of mutations) {
-          if (m.type === 'childList') {
-            for (const added of m.addedNodes) {
-              if (added.nodeType === Node.ELEMENT_NODE && added.closest && added.closest('.prose')) {
-                if (added.matches('p, li, h1, h2, h3, h4, blockquote, pre') && !added.classList.contains('qusa-stream-reveal')) {
-                  added.classList.add('qusa-stream-reveal');
-                }
+      // Smooth stream reveal + agent text tagging for newly appended AI text blocks in chat
+      if (Date.now() - (window.__qusaBootedAt || 0) > 2800) {
+        const wantReveal = liveCfg.animatedTypingEnabled !== false;
+        for (const added of addedAppNodes) {
+          if (added.nodeType === Node.ELEMENT_NODE && added.closest && added.closest('.prose')) {
+            if (added.matches('p, li, h1, h2, h3, h4, blockquote, pre')) {
+              if (wantReveal && !added.classList.contains('qusa-stream-reveal')) {
+                added.classList.add('qusa-stream-reveal');
+              }
+              if (!added.matches('pre') && added.getAttribute('data-qusa-agent-text') !== '1') {
+                added.setAttribute('data-qusa-agent-text', '1');
               }
             }
           }
         }
       }
 
-      if (!cfg.ruEnabled) return;
+      if (!liveCfg.ruEnabled) return;
       for (const m of mutations) {
         if (m.type === 'attributes' && m.target && m.target.nodeType === Node.ELEMENT_NODE && !shouldSkipTranslation(m.target)) {
           const attrName = m.attributeName;
           if (attrName) {
             const val = m.target.getAttribute(attrName);
             if (val) {
-              const next = translateTextValue(val, cfg);
+              const next = translateTextValue(val, liveCfg);
               if (next !== val) m.target.setAttribute(attrName, next);
             }
           }
         } else if (m.type === 'characterData' && m.target.parentElement && !shouldSkipTranslation(m.target.parentElement)) {
-          const next = translateTextValue(m.target.nodeValue, cfg);
+          const next = translateTextValue(m.target.nodeValue, liveCfg);
           if (next !== m.target.nodeValue) m.target.nodeValue = next;
         } else if (m.type === 'childList') {
           for (const added of m.addedNodes) {
             if (added.nodeType === Node.ELEMENT_NODE || added.nodeType === Node.TEXT_NODE) {
-              translateTree(added, cfg);
+              translateTree(added, liveCfg);
             }
           }
         }
@@ -22857,10 +24895,23 @@ function initQusaCustomUI() {
     });
   };
 
-  if (document.readyState === 'loading') {
-    window.addEventListener('DOMContentLoaded', boot, { once: true });
-  } else {
+  if (document.body) {
     boot();
+  } else {
+    // Boot the very instant <body> appears (earlier than DOMContentLoaded!)
+    const earlyObs = new MutationObserver(() => {
+      if (document.body) {
+        earlyObs.disconnect();
+        boot();
+      }
+    });
+    if (document.documentElement) {
+      earlyObs.observe(document.documentElement, { childList: true });
+    }
+    window.addEventListener('DOMContentLoaded', () => {
+      earlyObs.disconnect();
+      boot();
+    }, { once: true });
   }
 }
 

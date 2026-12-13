@@ -330,9 +330,17 @@ namespace QusaAddonElectronSetup
                     mainTxt += "\n// === QUSA_ELECTRON_MAIN ===\ntry { require('./qusaElectronBridge').init(); } catch (e) { console.error('[QusaElectronMain]', e); }\n";
                 }
 
-                // 3. Patch dist/preload.js (expose window.qusaBridge)
+                // 3. Patch dist/preload.js (expose/update window.qusaBridge cleanly on every install)
                 string preloadTxt = Encoding.UTF8.GetString(readOldEntry("preload.js"));
-                if (preloadTxt.IndexOf("QUSA_ELECTRON_PRELOAD_START", StringComparison.Ordinal) < 0)
+                const string pStart = "// === QUSA_ELECTRON_PRELOAD_START ===";
+                const string pEnd = "// === QUSA_ELECTRON_PRELOAD_END ===";
+                int idxS = preloadTxt.IndexOf(pStart, StringComparison.Ordinal);
+                int idxE = idxS >= 0 ? preloadTxt.IndexOf(pEnd, idxS, StringComparison.Ordinal) : -1;
+                if (idxS >= 0 && idxE >= 0)
+                {
+                    preloadTxt = preloadTxt.Substring(0, idxS) + preloadAppendJs + preloadTxt.Substring(idxE + pEnd.Length);
+                }
+                else if (idxS < 0)
                 {
                     preloadTxt += "\n" + preloadAppendJs + "\n";
                 }
