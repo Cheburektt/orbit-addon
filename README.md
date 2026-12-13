@@ -12,6 +12,10 @@
 
 [**🇷🇺 Русский**](#-русский) · [**🇬🇧 English**](#-english) · [**⬇️ Скачать / Download**](https://github.com/Cheburektt/orbit-addon/releases/latest)
 
+<br />
+
+<img src="docs/screenshot.jpg" alt="Orbit Addon Preview" width="100%" />
+
 </div>
 
 ---
