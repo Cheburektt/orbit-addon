@@ -1018,7 +1018,7 @@ checksum = "04744f49eae99ab78e0d5c0b603ab218f515ea8cfe5a456d7629ad883a3b6e7d"
 
 [[package]]
 name = "orbit-addon"
-version = "2.40.0"
+version = "2.42.0"
 dependencies = [
  "base64 0.22.1",
  "bytes",

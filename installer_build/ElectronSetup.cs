@@ -17,7 +17,7 @@ namespace OrbitAddonElectronSetup
     internal static class Program
     {
         internal const string AddonName = "Orbit Addon (Electron Antigravity)";
-        internal const string AddonVersion = "2.40.0";
+        internal const string AddonVersion = "2.42.0";
         internal static readonly byte[] FooterMagic = Encoding.ASCII.GetBytes("ORBITELEC001"); // 12 bytes
 
         internal const long ExpectedSidecarBytes = __EXPECTED_SIDECAR_BYTES__L;

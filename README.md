@@ -2,10 +2,10 @@
 
 # Orbit Addon
 
-**Съёмный аддон на чистом Rust для [Antigravity Rust](https://github.com/Cheburektt/antigravity-rust) (`v2.40.0`) и официального Electron Antigravity (`2.39.0+`)**  
+**Съёмный аддон на чистом Rust для [Antigravity Rust](https://github.com/Cheburektt/antigravity-rust) (`v2.42.0`) и официального Electron Antigravity (`2.39.0+`)**  
 *Standalone removable pure-Rust sidecar addon for both Antigravity Rust and Official Electron Antigravity (zero Node.js dependencies, ~15 MB RAM)*
 
-[![Version](https://img.shields.io/badge/Antigravity-v2.39.0%20%2F%20v2.40.0-8b5cf6?style=for-the-badge)](https://github.com/Cheburektt/orbit-addon/releases)
+[![Version](https://img.shields.io/badge/Antigravity-v2.39.0%20%2F%20v2.42.0-8b5cf6?style=for-the-badge)](https://github.com/Cheburektt/orbit-addon/releases)
 [![Rust](https://img.shields.io/badge/Rust-Pure%20Sidecar-orange?style=for-the-badge&logo=rust)](https://www.rust-lang.org/)
 [![Platform](https://img.shields.io/badge/Windows-10%20%2F%2011%20x64-0078D6?style=for-the-badge&logo=windows)](https://github.com/Cheburektt/orbit-addon/releases)
 [![License: MIT](https://img.shields.io/badge/License-MIT-22c55e?style=for-the-badge)](LICENSE)
@@ -28,7 +28,7 @@
 
 | Версия / Файл | Для какого клиента | Как ставится | Как удалить |
 | :--- | :--- | :--- | :--- |
-| [**`Orbit_Addon_Rust_Setup.exe`**](https://github.com/Cheburektt/orbit-addon/releases/latest) | [**Antigravity Rust**](https://github.com/Cheburektt/antigravity-rust) (`v2.40.0`) | Распаковывается в `%USERPROFILE%\.gemini\antigravity\rust-addons\orbit\` без изменения файлов клиента | Запустить тот же `.exe` → **«Удалить аддон»** |
+| [**`Orbit_Addon_Rust_Setup.exe`**](https://github.com/Cheburektt/orbit-addon/releases/latest) | [**Antigravity Rust**](https://github.com/Cheburektt/antigravity-rust) (`v2.42.0`) | Распаковывается в `%USERPROFILE%\.gemini\antigravity\rust-addons\orbit\` без изменения файлов клиента | Запустить тот же `.exe` → **«Удалить аддон»** |
 | [**`Orbit_Addon_Electron_Setup.exe`**](https://github.com/Cheburektt/orbit-addon/releases/latest) | **Обычный официальный Electron Antigravity** (`2.39.0+`) | Чистый C# живой патчер: делает бэкап `resources\app.asar.bak`, подключает мост к `orbit-addon.exe` и обновляет preload-блок без проприетарного кода Google | Запустить тот же `.exe` → **«Удалить (откатить)»** — побайтово восстанавливает оригинальный `app.asar` |
 
 ---
@@ -93,7 +93,7 @@ powershell -ExecutionPolicy Bypass -File .\scripts\build-electron-installer.ps1 
 
 | Release Installer | Target Client | How It Works |
 | :--- | :--- | :--- |
-| [**`Orbit_Addon_Rust_Setup.exe`**](https://github.com/Cheburektt/orbit-addon/releases/latest) | [**Antigravity Rust**](https://github.com/Cheburektt/antigravity-rust) (`v2.40.0`) | Installs cleanly into `~/.gemini/antigravity/rust-addons/orbit` with 1-click uninstall. |
+| [**`Orbit_Addon_Rust_Setup.exe`**](https://github.com/Cheburektt/orbit-addon/releases/latest) | [**Antigravity Rust**](https://github.com/Cheburektt/antigravity-rust) (`v2.42.0`) | Installs cleanly into `~/.gemini/antigravity/rust-addons/orbit` with 1-click uninstall. |
 | [**`Orbit_Addon_Electron_Setup.exe`**](https://github.com/Cheburektt/orbit-addon/releases/latest) | **Official Electron Antigravity (`2.39.0+`)** | Pure C# live `app.asar` patcher (backs up `app.asar.bak`, wires the Rust sidecar & `agy-theme://`, byte-exact 1-click uninstall). |
 
 ### Key Highlights

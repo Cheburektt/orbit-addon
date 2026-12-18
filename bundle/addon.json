@@ -1,7 +1,7 @@
 {
   "id": "orbit",
   "name": "Orbit Addon",
-  "version": "2.40.0",
+  "version": "2.42.0",
   "ipcPrefix": "qusa:",
   "protocol": "agy-theme",
   "sidecar": "orbit-addon.exe",
